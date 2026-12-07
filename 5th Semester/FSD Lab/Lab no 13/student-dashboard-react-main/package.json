@@ -1,0 +1,23 @@
+{
+  "name": "student-dashboard-react",
+  "private": true,
+  "version": "1.3.0",
+  "description": "CampusHub — Admin Panel (React + Vite). Full Stack Development Lab 13: responsive admin dashboard — Recharts data visualization, CSV/JSON/PDF import & export, lazy loading, debounced search, data caching, React Hooks.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.0"
+  }
+}

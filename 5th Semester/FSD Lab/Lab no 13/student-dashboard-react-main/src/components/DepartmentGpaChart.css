@@ -1,0 +1,112 @@
+/* DepartmentGpaChart.css - Average CGPA by department chart panel */
+
+.gpa-chart-panel {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 22px 24px 16px;
+  margin-bottom: 28px;
+}
+
+.gpa-chart-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.gpa-chart-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.gpa-chart-subtitle {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  max-width: 560px;
+}
+
+.gpa-chart-overall {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  background-color: var(--color-primary-light);
+  border-radius: var(--radius-sm);
+  padding: 10px 16px;
+  min-width: 150px;
+}
+
+.gpa-overall-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1.1;
+}
+
+.gpa-overall-label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.gpa-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  font-family: var(--font-family);
+}
+
+.gpa-gridline {
+  stroke: var(--border-color);
+  stroke-width: 1;
+}
+
+.gpa-axis-label {
+  font-size: 11px;
+  fill: var(--text-muted);
+}
+
+.gpa-row-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--text-primary);
+}
+
+.gpa-row-count {
+  font-size: 11px;
+  fill: var(--text-muted);
+}
+
+.gpa-value-label {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--text-primary);
+}
+
+.gpa-bar {
+  transition: width 0.3s ease;
+}
+
+.gpa-chart-empty {
+  padding: 28px 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.gpa-chart-footnote {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .gpa-chart-overall {
+    align-items: flex-start;
+  }
+}
