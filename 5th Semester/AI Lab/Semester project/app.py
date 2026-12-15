@@ -6,9 +6,15 @@ A CNN (src/cnn.py) recognises the item category and produces an image
 embedding; KNN over those embeddings (src/matching.py) retrieves the most
 similar reports of the opposite type.  Contact details stay hidden until
 a claimant answers the reporter's verification question.
+
+UI: a small design system (palette, typography, cards, badges, score bars)
+is defined in CSS below so every page shares one professional look instead
+of the default Streamlit styling.
 """
 from __future__ import annotations
 
+import base64
+import html
 import json
 import sys
 import uuid
@@ -24,7 +30,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from cnn import CLASSES, IMG_SIZE, LostFoundCNN, preprocess  # noqa: E402
 import db as dbmod  # noqa: E402
-from matching import rank_matches  # noqa: E402
+from matching import WEIGHTS, rank_matches  # noqa: E402
 
 DATA_DIR = ROOT / "data"
 UPLOAD_DIR = DATA_DIR / "uploads"
@@ -37,32 +43,256 @@ LOCATIONS = ["Main Library", "CS Block", "Cafeteria", "Auditorium",
              "Sports Complex", "Parking Area", "Admin Block",
              "Lecture Hall 3", "Hostel Gate", "Other"]
 
-st.set_page_config(page_title="Lost & Found AI", layout="wide",
+PAGES = [
+    ("Home", ":material/home:"),
+    ("Report Lost Item", ":material/search:"),
+    ("Report Found Item", ":material/inventory_2:"),
+    ("Find Matches", ":material/auto_awesome:"),
+    ("Browse Reports", ":material/grid_view:"),
+    ("Model & Evaluation", ":material/analytics:"),
+]
+
+st.set_page_config(page_title="Lost & Found AI",
+                   page_icon=":material/search:",
+                   layout="wide",
                    initial_sidebar_state="expanded")
 
-st.markdown(
-    """
-    <style>
-    .block-container {padding-top: 1.2rem; max-width: 1180px;}
-    .hero {background: linear-gradient(120deg, #0b3b4f, #0f766e);
-           color: white; padding: 1.6rem 1.8rem; border-radius: 14px;
-           margin-bottom: 1.2rem;}
-    .hero h1 {margin: 0; font-size: 2rem; color: white;}
-    .hero p {margin: 0.35rem 0 0; opacity: 0.92;}
-    .card {border: 1px solid #d9e2e8; border-radius: 12px; padding: 0.9rem;
-           background: #ffffff; height: 100%;}
-    .badge {display: inline-block; padding: 0.12rem 0.55rem; border-radius: 999px;
-            font-size: 0.78rem; font-weight: 600;}
-    .badge-lost {background: #fee2e2; color: #991b1b;}
-    .badge-found {background: #dcfce7; color: #166534;}
-    .badge-high {background: #0f766e; color: white;}
-    .badge-medium {background: #f59e0b; color: white;}
-    .badge-low {background: #94a3b8; color: white;}
-    .muted {color: #64748b; font-size: 0.88rem;}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+# ------------------------------------------------------------------ design
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root{
+  --ink:#0f2233; --muted:#5b7186; --line:#e2eaf1;
+  --navy:#0b3b4f; --teal:#0f766e; --teal-dark:#0b5e57;
+  --lost-bg:#fdecec; --lost-ink:#b42318;
+  --found-bg:#e6f6ec; --found-ink:#067647;
+  --amber:#b54708; --amber-bg:#fffaeb;
+  --card:#ffffff; --shadow:0 1px 2px rgba(11,59,79,.05),0 8px 24px -12px rgba(11,59,79,.18);
+}
+html,body,[class*="css"]{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;}
+.stApp{background:linear-gradient(180deg,#eef4f7 0,#f7fafc 340px,#f7fafc 100%);}
+header[data-testid="stHeader"]{background:transparent;}
+[data-testid="stToolbar"]{display:none;}
+.block-container{max-width:1220px;padding:1.4rem 2rem 3rem;}
+h1,h2,h3{color:var(--ink);letter-spacing:-.02em;}
+p,li{color:#243b4d;}
+
+/* ---------- sidebar ---------- */
+section[data-testid="stSidebar"]{background:linear-gradient(180deg,#0a3247,#0b3b4f 55%,#0d4a43);
+  border-right:none;min-width:290px;max-width:290px;}
+section[data-testid="stSidebar"] *{color:#e8f2f5;}
+section[data-testid="stSidebar"] .block-container{padding:1.3rem 1.1rem;}
+.brand{display:flex;gap:.75rem;align-items:center;padding:.2rem .2rem 1.1rem;
+  border-bottom:1px solid rgba(255,255,255,.14);margin-bottom:1rem;}
+.brand-mark{width:46px;height:46px;border-radius:13px;flex:0 0 46px;
+  background:linear-gradient(135deg,#14b8a6,#0ea5b7);display:flex;
+  align-items:center;justify-content:center;box-shadow:0 8px 18px -6px rgba(20,184,166,.7);}
+.brand-name{font-size:1.12rem;font-weight:800;line-height:1.15;color:#fff;}
+.brand-sub{font-size:.76rem;color:#a9c6d2;margin-top:.15rem;}
+.nav-label{font-size:.7rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:#8fb3c2;margin:.4rem .35rem .45rem;}
+section[data-testid="stSidebar"] .stButton>button{width:100%;display:flex;
+  justify-content:flex-start;text-align:left;background:transparent;
+  border:1px solid transparent;color:#dbeaf0;
+  border-radius:11px;padding:.55rem .8rem;font-weight:600;font-size:.93rem;
+  margin-bottom:.28rem;transition:all .15s ease;}
+section[data-testid="stSidebar"] .stButton>button:hover{background:rgba(255,255,255,.09);
+  border-color:rgba(255,255,255,.12);color:#fff;}
+section[data-testid="stSidebar"] .stButton>button>div{width:100%;display:flex;
+  justify-content:flex-start!important;align-items:center;gap:.55rem;}
+div[data-testid="stSegmentedControl"] button[aria-checked="true"],
+div[data-testid="stButtonGroup"] button[aria-checked="true"],
+div[data-baseweb="button-group"] button[aria-checked="true"]{
+  background:#0f766e!important;color:#fff!important;border-color:#0f766e!important;}
+div[data-testid="stSegmentedControl"] button,
+div[data-testid="stButtonGroup"] button{border-radius:10px!important;font-weight:650;}
+input:focus,textarea:focus{border-color:#0f766e!important;
+  box-shadow:0 0 0 1px #0f766e!important;}
+section[data-testid="stSidebar"] .stButton>button[kind="primary"]{
+  background:linear-gradient(90deg,#0f766e,#0d9488);color:#fff;border-color:transparent;
+  box-shadow:0 8px 18px -8px rgba(13,148,136,.9);}
+.side-card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);
+  border-radius:14px;padding:.95rem 1rem;margin-top:1.1rem;font-size:.83rem;line-height:1.55;}
+.side-card b{color:#fff;}
+.side-card .dim{color:#a9c6d2;}
+.side-stats{display:flex;gap:.5rem;margin-top:.7rem;}
+.side-stat{flex:1;background:rgba(255,255,255,.08);border-radius:10px;
+  padding:.5rem .4rem;text-align:center;}
+.side-stat .n{font-size:1.15rem;font-weight:800;color:#fff;line-height:1;}
+.side-stat .t{font-size:.66rem;color:#a9c6d2;text-transform:uppercase;letter-spacing:.06em;}
+
+/* ---------- hero & page headers ---------- */
+.hero{position:relative;overflow:hidden;border-radius:22px;color:#fff;
+  background:linear-gradient(118deg,#083247 0%,#0b4a5e 45%,#0f766e 100%);
+  padding:2.4rem 2.6rem 2.2rem;margin-bottom:1.4rem;
+  box-shadow:0 24px 44px -20px rgba(8,50,71,.55);}
+.hero::after{content:"";position:absolute;right:-90px;top:-120px;width:360px;height:360px;
+  border-radius:50%;background:radial-gradient(circle,rgba(45,212,191,.35),transparent 65%);}
+.hero::before{content:"";position:absolute;right:150px;bottom:-170px;width:300px;height:300px;
+  border-radius:50%;border:46px solid rgba(255,255,255,.05);}
+.eyebrow{display:inline-flex;align-items:center;gap:.45rem;background:rgba(255,255,255,.13);
+  border:1px solid rgba(255,255,255,.22);color:#cffafe;font-size:.74rem;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;padding:.32rem .75rem;border-radius:999px;}
+.hero h1{color:#fff;font-size:2.65rem;font-weight:800;margin:.85rem 0 .5rem;line-height:1.08;}
+.hero h1 .accent{color:#5eead4;}
+.hero p{color:#d7e9ef;font-size:1.04rem;line-height:1.6;max-width:640px;margin:0;}
+.hero-chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1.15rem;position:relative;z-index:1;}
+.hero-chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
+  color:#e6f4f7;font-size:.8rem;font-weight:600;padding:.34rem .7rem;border-radius:999px;}
+.page-head{margin:.2rem 0 1.25rem;}
+.page-head .eyebrow{background:#e6f4f1;border-color:#c8e6df;color:var(--teal-dark);}
+.page-head h1{font-size:2rem;font-weight:800;margin:.65rem 0 .3rem;}
+.page-head p{color:var(--muted);font-size:.99rem;margin:0;max-width:720px;line-height:1.55;}
+.section-title{font-size:1.28rem;font-weight:800;color:var(--ink);margin:1.7rem 0 .35rem;}
+.section-sub{color:var(--muted);font-size:.92rem;margin:0 0 1rem;}
+
+/* ---------- cards, stats, badges ---------- */
+div[data-testid="stVerticalBlockBorderWrapper"]{background:var(--card);
+  border:1px solid var(--line)!important;border-radius:18px!important;
+  box-shadow:var(--shadow);}
+.stat-card{background:var(--card);border:1px solid var(--line);border-radius:18px;
+  padding:1.15rem 1.25rem;box-shadow:var(--shadow);height:100%;}
+.stat-card .icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;
+  justify-content:center;font-size:1.15rem;margin-bottom:.7rem;}
+.stat-card .num{font-size:2rem;font-weight:800;color:var(--ink);line-height:1;}
+.stat-card .lbl{color:var(--muted);font-size:.86rem;font-weight:600;margin-top:.3rem;}
+.step-card{background:var(--card);border:1px solid var(--line);border-radius:18px;
+  padding:1.35rem 1.4rem;box-shadow:var(--shadow);height:100%;}
+.step-num{width:38px;height:38px;border-radius:50%;font-weight:800;color:#fff;
+  display:flex;align-items:center;justify-content:center;margin-bottom:.85rem;
+  background:linear-gradient(135deg,#0f766e,#0ea5b7);box-shadow:0 8px 16px -7px rgba(15,118,110,.8);}
+.step-card h3{margin:0 0 .4rem;font-size:1.05rem;}
+.step-card p{color:var(--muted);font-size:.92rem;line-height:1.6;margin:0;}
+.badge{display:inline-flex;align-items:center;gap:.3rem;padding:.24rem .65rem;
+  border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.04em;
+  text-transform:uppercase;white-space:nowrap;}
+.badge-lost{background:var(--lost-bg);color:var(--lost-ink);}
+.badge-found{background:var(--found-bg);color:var(--found-ink);}
+.badge-cat{background:#eef4f8;color:#33566e;text-transform:none;letter-spacing:0;font-size:.78rem;}
+.badge-high{background:#0f766e;color:#fff;}
+.badge-medium{background:#f79009;color:#fff;}
+.badge-low{background:#98a2b3;color:#fff;}
+.item-img{width:100%!important;height:205px!important;object-fit:cover!important;border-radius:13px;display:block;
+  background:#e8eff4;}
+.item-title{font-size:1.06rem;font-weight:750;color:var(--ink);margin:.75rem 0 .25rem;
+  line-height:1.3;}
+.item-meta{color:var(--muted);font-size:.85rem;display:flex;flex-wrap:wrap;gap:.25rem .8rem;}
+.item-desc{color:#3d5569;font-size:.9rem;line-height:1.55;margin:.55rem 0 0;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.conf-row{display:flex;align-items:center;gap:.55rem;margin-top:.75rem;font-size:.8rem;
+  color:var(--muted);}
+.bar-track{flex:1;height:7px;border-radius:99px;background:#e6eef3;overflow:hidden;}
+.bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#0f766e,#14b8a6);}
+.chip-row{display:flex;flex-wrap:wrap;gap:.45rem;margin:.2rem 0 .4rem;}
+.cat-chip{background:#fff;border:1px solid var(--line);color:#33566e;border-radius:999px;
+  padding:.38rem .8rem;font-size:.84rem;font-weight:600;box-shadow:var(--shadow);}
+
+/* ---------- match results ---------- */
+.match-img{width:100%!important;height:190px!important;object-fit:cover!important;border-radius:13px;display:block;
+  background:#e8eff4;}
+.score-big{font-size:2.5rem;font-weight:800;line-height:1;color:var(--ink);}
+.score-lbl{color:var(--muted);font-size:.78rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;}
+.breakdown{margin-top:.8rem;display:grid;gap:.5rem;}
+.break-row{display:grid;grid-template-columns:118px 1fr 44px;align-items:center;
+  gap:.6rem;font-size:.82rem;color:#3d5569;}
+.break-row .val{text-align:right;font-weight:700;color:var(--ink);}
+.rank-badge{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;
+  border-radius:9px;background:var(--navy);color:#fff;font-weight:800;font-size:.9rem;}
+
+/* ---------- forms & widgets ---------- */
+.stButton>button{border-radius:11px;font-weight:650;padding:.55rem 1.15rem;}
+.stButton>button[kind="primary"],.stFormSubmitButton>button{
+  background:linear-gradient(90deg,#0f766e,#0d9488);border:none;color:#fff;
+  box-shadow:0 10px 20px -10px rgba(15,118,110,.85);}
+.stButton>button[kind="primary"]:hover,.stFormSubmitButton>button:hover{
+  background:linear-gradient(90deg,#0b5e57,#0f766e);color:#fff;}
+.stFormSubmitButton>button{width:100%;padding:.7rem 1rem;font-size:.98rem;border-radius:12px;}
+div[data-testid="stFileUploader"] section{border:1.6px dashed #b9cfdb;border-radius:16px;
+  background:#f2f8fa;padding:1.1rem;}
+div[data-testid="stFileUploader"] section:hover{border-color:#0f766e;background:#ecf7f4;}
+label[data-testid="stWidgetLabel"] p{font-weight:650;color:var(--ink);font-size:.9rem;}
+input,textarea,div[data-baseweb="select"]>div{border-radius:11px!important;}
+div[data-testid="stExpander"]{border:1px solid var(--line);border-radius:14px;
+  background:#fbfdff;margin-top:.8rem;}
+div[data-testid="stExpander"] summary{font-weight:650;color:var(--navy);}
+div[data-testid="stAlert"]{border-radius:14px;}
+.empty-state{border:1.6px dashed #c3d5df;border-radius:18px;background:#fbfdff;
+  padding:2.4rem 2rem;text-align:center;color:var(--muted);}
+.empty-state .big{font-size:2.1rem;margin-bottom:.5rem;}
+.empty-state h3{margin:.2rem 0 .35rem;color:var(--ink);}
+.ai-result{background:linear-gradient(120deg,#ecfdf5,#f0fdfa);border:1px solid #a7e8d5;
+  border-radius:16px;padding:1.05rem 1.2rem;margin:.9rem 0;}
+.ai-result .cat{font-size:1.3rem;font-weight:800;color:#065f46;}
+.ai-result .sub{color:#3f6f63;font-size:.86rem;margin-top:.15rem;}
+.preview-img{width:100%!important;height:250px!important;object-fit:cover!important;border-radius:15px;display:block;
+  border:1px solid var(--line);}
+.form-section{font-size:.78rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--teal-dark);margin:1.15rem 0 .55rem;padding-bottom:.4rem;
+  border-bottom:1px solid var(--line);}
+.form-section:first-child{margin-top:0;}
+.privacy-note{background:var(--amber-bg);border:1px solid #fedf89;border-radius:13px;
+  padding:.8rem 1rem;font-size:.87rem;color:#7a3a06;line-height:1.55;margin:.6rem 0;}
+.success-card{background:linear-gradient(120deg,#ecfdf5,#f0fdfa);border:1px solid #6ee7b7;
+  border-radius:16px;padding:1.1rem 1.3rem;margin:1rem 0;}
+.success-card h3{margin:0 0 .3rem;color:#065f46;}
+.success-card p{margin:0;color:#3f6f63;font-size:.93rem;}
+.footer{margin-top:3rem;padding-top:1.2rem;border-top:1px solid var(--line);
+  display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;
+  color:#8496a8;font-size:.83rem;}
+@media (max-width:900px){
+  .hero{padding:1.7rem 1.4rem;} .hero h1{font-size:2rem;}
+  .block-container{padding:1rem 1rem 2.5rem;}
+}
+</style>
+"""
+st.markdown(CSS, unsafe_allow_html=True)
+
+
+# ------------------------------------------------------------------ helpers
+def esc(text) -> str:
+    return html.escape(str(text or ""))
+
+
+@st.cache_data(show_spinner=False)
+def image_data_uri(path_str: str) -> str:
+    path = Path(path_str)
+    if not path.exists():
+        return ""
+    mime = "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
+    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
+
+
+def pil_data_uri(image: Image.Image) -> str:
+    import io
+    buf = io.BytesIO()
+    image.convert("RGB").save(buf, format="JPEG", quality=88)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def bar(pct: float) -> str:
+    pct = max(0.0, min(1.0, pct))
+    return (f"<div class='bar-track'><div class='bar-fill' "
+            f"style='width:{pct * 100:.0f}%'></div></div>")
+
+
+def go_to(page: str) -> None:
+    st.session_state["page"] = page
+
+
+def page_header(eyebrow: str, title: str, subtitle: str) -> None:
+    st.markdown(
+        f"<div class='page-head'><span class='eyebrow'>{esc(eyebrow)}</span>"
+        f"<h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div>",
+        unsafe_allow_html=True)
+
+
+def empty_state(icon: str, title: str, text: str) -> None:
+    st.markdown(
+        f"<div class='empty-state'><div class='big'>{icon}</div>"
+        f"<h3>{esc(title)}</h3><p>{esc(text)}</p></div>",
+        unsafe_allow_html=True)
 
 
 # ------------------------------------------------------------------ model
@@ -86,33 +316,28 @@ def analyse_image(image: Image.Image) -> dict:
     }
 
 
+def ai_result_card(analysis: dict) -> None:
+    conf = min(analysis["confidence"], 0.999)
+    others = " &nbsp;·&nbsp; ".join(
+        f"{esc(DISPLAY[c])} {p:.0%}" for c, p in analysis["top3"][1:])
+    st.markdown(
+        f"<div class='ai-result'>"
+        f"<div class='sub'>CNN RECOGNISED THIS ITEM AS</div>"
+        f"<div class='cat'>{esc(DISPLAY[analysis['category']])}</div>"
+        f"<div class='conf-row'><span>Confidence</span>{bar(conf)}"
+        f"<b>{conf:.1%}</b></div>"
+        f"<div class='sub' style='margin-top:.55rem'>Other possibilities: {others}</div>"
+        f"</div>",
+        unsafe_allow_html=True)
+
+
 # ------------------------------------------------------------------ data
 def get_conn():
     DATA_DIR.mkdir(exist_ok=True)
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    conn = dbmod.connect(DB_PATH)
-    if dbmod.stats(conn)["total"] == 0:
-        seed_sample_items(conn)
-    return conn
-
-
-def seed_sample_items(conn) -> None:
-    """Insert clearly-labelled sample listings so the demo works at once."""
-    manifest_path = DATA_DIR / "sample_items.json"
-    if not manifest_path.exists():
-        return
-    for entry in json.loads(manifest_path.read_text()):
-        image_path = DATA_DIR / "sample_items" / entry["image"]
-        if not image_path.exists():
-            continue
-        analysis = analyse_image(Image.open(image_path))
-        dbmod.add_item(conn, {
-            **entry,
-            "image_path": str(image_path.relative_to(ROOT)),
-            "predicted_category": analysis["category"],
-            "prediction_confidence": analysis["confidence"],
-            "is_sample": 1,
-        }, embedding=analysis["embedding"])
+    # The database starts empty: every report shown in the app is a real
+    # report submitted by a user. No sample/dummy listings are seeded.
+    return dbmod.connect(DB_PATH)
 
 
 def save_upload(image: Image.Image) -> str:
@@ -122,151 +347,338 @@ def save_upload(image: Image.Image) -> str:
     return str((UPLOAD_DIR / name).relative_to(ROOT))
 
 
-def show_matches(query: dict, embedding: np.ndarray, conn, opposite: str) -> None:
-    candidates = dbmod.list_items(conn, report_type=opposite)
-    if not candidates:
-        st.info(f"No open {opposite} reports yet - your report will be matched "
-                "automatically when one is added.")
-        return
-    results = rank_matches(query, embedding, candidates,
-                           dbmod.embeddings_of(candidates), top_n=5)
-    st.subheader(f"Top possible matches ({opposite} reports)")
-    for result in results:
-        score = result["score"]
-        cols = st.columns([1, 2.2, 1.2])
-        with cols[0]:
-            if result.get("image_path") and (ROOT / result["image_path"]).exists():
-                st.image(str(ROOT / result["image_path"]), width="stretch")
-        with cols[1]:
-            st.markdown(
-                f"**{result['title']}** &nbsp; "
-                f"<span class='badge badge-{result['band'].lower()}'>"
-                f"{result['band']} match</span>",
-                unsafe_allow_html=True)
-            st.markdown(
-                f"<span class='muted'>{DISPLAY.get(result['category'], result['category'])}"
-                f" · {result['location']} · {result['item_date']}</span>",
-                unsafe_allow_html=True)
-            st.write(result.get("description") or "")
-            st.caption(
-                f"Why this match: image similarity {score['image']:.0%}, "
-                f"category {'same' if score['category'] else 'different'}, "
-                f"location {'same' if score['location'] else 'different'}, "
-                f"date closeness {score['date']:.0%}.")
-        with cols[2]:
-            st.metric("Match score", f"{score['total']:.0%}")
-            claim_form(conn, result)
+# ------------------------------------------------------------------ cards
+def badges_html(item: dict) -> str:
+    return (f"<span class='badge badge-{item['report_type']}'>"
+            f"{'● Lost' if item['report_type'] == 'lost' else '● Found'}</span> "
+            f"<span class='badge badge-cat'>"
+            f"{esc(DISPLAY.get(item['category'], item['category']))}</span>")
 
 
-def claim_form(conn, item: dict) -> None:
-    with st.expander("This is mine / I found this"):
-        st.write("Answer the reporter's verification question to reveal "
-                 "their contact details. This protects the real owner.")
-        if item.get("verification_question"):
-            st.markdown(f"**Question:** {item['verification_question']}")
-        with st.form(f"claim_{item['id']}"):
-            name = st.text_input("Your name")
-            answer = st.text_input("Your answer")
-            message = st.text_area("Message (optional)")
-            if st.form_submit_button("Verify and show contact"):
-                if dbmod.verify_claim(conn, item["id"], answer, name, message):
-                    st.success("Verified. You can now contact the reporter:")
-                    st.write(f"**{item.get('contact_name') or 'Reporter'}** - "
-                             f"{item.get('contact_info') or 'via campus office'}")
-                else:
-                    st.error("That answer does not match. The contact details "
-                             "stay hidden - try again or visit the campus office.")
+def meta_html(item: dict) -> str:
+    return (f"<div class='item-meta'><span>📍 {esc(item.get('location') or '—')}</span>"
+            f"<span>🗓 {esc(item.get('item_date') or '—')}</span>"
+            f"<span>Report #{item['id']}</span></div>")
+
+
+def confidence_html(item: dict) -> str:
+    if not item.get("predicted_category"):
+        return ""
+    conf = min(item.get("prediction_confidence") or 0, 0.999)
+    return (f"<div class='conf-row'><span>CNN: "
+            f"{esc(DISPLAY.get(item['predicted_category'], ''))}</span>"
+            f"{bar(conf)}<b>{conf:.0%}</b></div>")
 
 
 def item_card(conn, item: dict) -> None:
-    st.markdown(
-        f"<span class='badge badge-{item['report_type']}'>"
-        f"{item['report_type'].upper()}</span> "
-        f"<span class='muted'>{DISPLAY.get(item['category'], item['category'])}</span>",
-        unsafe_allow_html=True)
-    if item.get("image_path") and (ROOT / item["image_path"]).exists():
-        st.image(str(ROOT / item["image_path"]), width="stretch")
-    st.markdown(f"**{item['title']}**")
-    st.markdown(f"<span class='muted'>{item['location']} · {item['item_date']}"
-                f"{' · sample listing' if item.get('is_sample') else ''}</span>",
+    with st.container(border=True):
+        uri = image_data_uri(str(ROOT / item["image_path"])) \
+            if item.get("image_path") else ""
+        img = f"<img class='item-img' src='{uri}' alt=''/>" if uri else ""
+        st.markdown(
+            f"{img}<div style='margin-top:.8rem'>{badges_html(item)}</div>"
+            f"<div class='item-title'>{esc(item['title'])}</div>"
+            f"{meta_html(item)}"
+            + (f"<p class='item-desc'>{esc(item['description'])}</p>"
+               if item.get("description") else "")
+            + confidence_html(item),
+            unsafe_allow_html=True)
+        claim_form(conn, item)
+
+
+def claim_form(conn, item: dict) -> None:
+    label = ("This is mine — verify to contact the finder"
+             if item["report_type"] == "found"
+             else "I found this — verify to contact the owner")
+    with st.expander(f"🔐 {label}"):
+        if st.session_state.get(f"claimed_{item['id']}"):
+            st.success("Verified — you can now contact the reporter:")
+            st.markdown(f"**{esc(item.get('contact_name') or 'Reporter')}** · "
+                        f"{esc(item.get('contact_info') or 'via campus office')}")
+            return
+        st.caption("Contact details stay hidden until you answer the "
+                   "reporter's verification question. This protects the "
+                   "real owner from false claims.")
+        if item.get("verification_question"):
+            st.markdown(f"**Verification question:** "
+                        f"{esc(item['verification_question'])}")
+        with st.form(f"claim_{item['id']}"):
+            name = st.text_input("Your name", placeholder="e.g. Ali Raza")
+            answer = st.text_input("Your answer",
+                                   placeholder="Answer the question above")
+            message = st.text_area("Message for the reporter (optional)",
+                                   placeholder="e.g. I can meet at the library desk at 2 pm.")
+            submitted = st.form_submit_button("Verify and reveal contact")
+        if submitted:
+            if not name.strip() or not answer.strip():
+                st.error("Please enter your name and your answer.")
+            elif dbmod.verify_claim(conn, item["id"], answer, name, message):
+                st.session_state[f"claimed_{item['id']}"] = True
+                st.rerun()
+            else:
+                st.error("That answer does not match, so the contact details "
+                         "stay hidden. Try again, or visit the campus office "
+                         "with proof of ownership.")
+
+
+def match_card(conn, rank: int, result: dict) -> None:
+    score = result["score"]
+    with st.container(border=True):
+        cols = st.columns([1.05, 1.9, 1.05], gap="medium")
+        with cols[0]:
+            uri = image_data_uri(str(ROOT / result["image_path"])) \
+                if result.get("image_path") else ""
+            if uri:
+                st.markdown(f"<img class='match-img' src='{uri}' alt=''/>",
+                            unsafe_allow_html=True)
+        with cols[1]:
+            st.markdown(
+                f"<span class='rank-badge'>#{rank}</span> &nbsp;{badges_html(result)}"
+                f"<div class='item-title'>{esc(result['title'])}</div>"
+                f"{meta_html(result)}"
+                + (f"<p class='item-desc'>{esc(result['description'])}</p>"
+                   if result.get("description") else ""),
                 unsafe_allow_html=True)
-    if item.get("description"):
-        st.write(item["description"])
-    if item.get("predicted_category"):
-        st.caption(f"CNN recognised: {DISPLAY.get(item['predicted_category'], '')} "
-                   f"({min(item.get('prediction_confidence') or 0, 0.999):.1%} confidence)")
-    claim_form(conn, item)
+            rows = [
+                ("Image similarity", score["image"]),
+                ("Same category", score["category"]),
+                ("Same location", score["location"]),
+                ("Date closeness", score["date"]),
+            ]
+            breakdown = "".join(
+                f"<div class='break-row'><span>{label}</span>{bar(v)}"
+                f"<span class='val'>{v:.0%}</span></div>"
+                for label, v in rows)
+            st.markdown(f"<div class='breakdown'>{breakdown}</div>",
+                        unsafe_allow_html=True)
+            st.caption("Score = image 65% + category 20% + location 10% + date 5% "
+                       "— every match can be explained, nothing is a black box.")
+        with cols[2]:
+            st.markdown(
+                f"<div class='score-lbl'>Match score</div>"
+                f"<div class='score-big'>{score['total']:.0%}</div>"
+                f"<div style='margin:.5rem 0 .2rem'>"
+                f"<span class='badge badge-{result['band'].lower()}'>"
+                f"{result['band']} match</span></div>",
+                unsafe_allow_html=True)
+        claim_form(conn, result)
 
 
-# ------------------------------------------------------------------ pages
-def page_home(conn) -> None:
-    stats = dbmod.stats(conn)
-    cols = st.columns(4)
-    cols[0].metric("Open lost reports", stats["open_lost"])
-    cols[1].metric("Open found reports", stats["open_found"])
-    cols[2].metric("Resolved", stats["resolved"])
-    cols[3].metric("Item categories", len(CLASSES))
+def show_matches(query: dict, embedding: np.ndarray, conn, opposite: str) -> None:
+    candidates = dbmod.list_items(conn, report_type=opposite)
+    st.markdown(f"<div class='section-title'>Possible matches</div>"
+                f"<p class='section-sub'>Ranked by the CNN + KNN engine "
+                f"against open {opposite} reports, best first.</p>",
+                unsafe_allow_html=True)
+    if not candidates:
+        empty_state("🔎", f"No open {opposite} reports to match against yet",
+                    "Matching needs real reports on both sides. As soon as "
+                    f"someone submits a {opposite} report, it will be "
+                    "compared against this photograph automatically.")
+        return
+    results = rank_matches(query, embedding, candidates,
+                           dbmod.embeddings_of(candidates), top_n=5)
+    for rank, result in enumerate(results, start=1):
+        match_card(conn, rank, result)
 
-    st.subheader("How it works")
-    steps = st.columns(3)
-    steps[0].markdown("**1. Report**\n\nUpload a photo of the lost or found "
-                      "item with where and when it happened.")
-    steps[1].markdown("**2. AI matching**\n\nA CNN recognises the item and "
-                      "KNN finds the most similar reports of the opposite type.")
-    steps[2].markdown("**3. Safe handover**\n\nContact details are revealed "
-                      "only after the claimant answers a verification question.")
 
-    st.subheader("Latest reports")
-    items = dbmod.list_items(conn)[:6]
-    if not items:
-        st.info("No reports yet. Be the first to report an item.")
+def report_grid(conn, items: list[dict]) -> None:
     for row_start in range(0, len(items), 3):
-        cols = st.columns(3)
+        cols = st.columns(3, gap="medium")
         for col, item in zip(cols, items[row_start:row_start + 3]):
             with col:
                 item_card(conn, item)
 
 
+# ------------------------------------------------------------------ pages
+def page_home(conn) -> None:
+    stats = dbmod.stats(conn)
+    st.markdown(
+        "<div class='hero'><span class='eyebrow'>Air University · Kamra Campus</span>"
+        "<h1>Lost something?<br/>Let <span class='accent'>AI</span> find its way back.</h1>"
+        "<p>Report a lost or found item with a photograph. A convolutional "
+        "neural network recognises it, K-nearest-neighbour matching ranks the "
+        "closest reports, and contact details are revealed only after a "
+        "verification question — so items return to their real owners.</p>"
+        "<div class='hero-chips'><span class='hero-chip'>🧠 CNN image recognition</span>"
+        "<span class='hero-chip'>🎯 Explainable match scores</span>"
+        "<span class='hero-chip'>🔐 Privacy-safe handover</span></div></div>",
+        unsafe_allow_html=True)
+
+    cta = st.columns([1, 1, 1, 1.6], gap="medium")
+    cta[0].button("I lost an item", icon=":material/search:", type="primary",
+                  width="stretch", on_click=go_to, args=("Report Lost Item",))
+    cta[1].button("I found an item", icon=":material/inventory_2:",
+                  width="stretch", on_click=go_to, args=("Report Found Item",))
+    cta[2].button("Find matches", icon=":material/auto_awesome:",
+                  width="stretch", on_click=go_to, args=("Find Matches",))
+
+    st.markdown("<div style='height:.6rem'></div>", unsafe_allow_html=True)
+    cards = [
+        ("🔎", "#fdecec", stats["open_lost"], "Open lost reports"),
+        ("✅", "#e6f6ec", stats["open_found"], "Open found reports"),
+        ("🤝", "#e8f1fb", stats["resolved"], "Items reunited"),
+        ("🗂️", "#f3eafd", len(CLASSES), "Recognised categories"),
+    ]
+    cols = st.columns(4, gap="medium")
+    for col, (icon, bg, num, lbl) in zip(cols, cards):
+        col.markdown(
+            f"<div class='stat-card'><div class='icon' style='background:{bg}'>{icon}</div>"
+            f"<div class='num'>{num}</div><div class='lbl'>{lbl}</div></div>",
+            unsafe_allow_html=True)
+
+    st.markdown("<div class='section-title'>How it works</div>"
+                "<p class='section-sub'>Three steps from a photograph to a "
+                "safe handover.</p>", unsafe_allow_html=True)
+    steps = [
+        ("Report it", "Upload a clear photo of the lost or found item and "
+         "add where and when it happened. The CNN identifies the category "
+         "instantly — you can correct it if needed."),
+        ("AI matching", "The CNN turns the photo into a 128-dimension "
+         "embedding and KNN retrieves the visually closest reports of the "
+         "opposite type, ranked with a transparent score breakdown."),
+        ("Safe handover", "Contact details stay hidden. The claimant must "
+         "answer the reporter's verification question before any phone "
+         "number or email is revealed."),
+    ]
+    cols = st.columns(3, gap="medium")
+    for i, (col, (title, text)) in enumerate(zip(cols, steps), start=1):
+        col.markdown(
+            f"<div class='step-card'><div class='step-num'>{i}</div>"
+            f"<h3>{title}</h3><p>{text}</p></div>", unsafe_allow_html=True)
+
+    st.markdown("<div class='section-title'>Items the AI recognises</div>"
+                "<p class='section-sub'>Ten common campus item categories, "
+                "trained from scratch on openly licensed photographs.</p>",
+                unsafe_allow_html=True)
+    st.markdown("<div class='chip-row'>" + "".join(
+        f"<span class='cat-chip'>{esc(DISPLAY[c])}</span>" for c in CLASSES)
+        + "</div>", unsafe_allow_html=True)
+
+    st.markdown("<div class='section-title'>Latest reports</div>"
+                "<p class='section-sub'>The most recent open lost and found "
+                "reports on campus.</p>", unsafe_allow_html=True)
+    items = dbmod.list_items(conn)[:6]
+    if not items:
+        empty_state("📭", "No reports yet",
+                    "The board is empty — every report here is submitted by "
+                    "a real user. Be the first to report a lost or found "
+                    "item and the AI matching will start from your report.")
+        cta = st.columns([1, 1, 2.2], gap="medium")
+        cta[0].button("Report a lost item", icon=":material/search:",
+                      type="primary", width="stretch",
+                      on_click=go_to, args=("Report Lost Item",),
+                      key="empty_cta_lost")
+        cta[1].button("Report a found item", icon=":material/inventory_2:",
+                      width="stretch", on_click=go_to,
+                      args=("Report Found Item",), key="empty_cta_found")
+    else:
+        report_grid(conn, items)
+        st.markdown("<div style='height:.4rem'></div>", unsafe_allow_html=True)
+        st.button("Browse all reports", icon=":material/grid_view:",
+                  on_click=go_to, args=("Browse Reports",))
+
+
 def page_report(conn, report_type: str) -> None:
-    st.subheader(f"Report a {report_type} item")
-    uploaded = st.file_uploader("Item photograph", type=["jpg", "jpeg", "png"],
-                                key=f"upload_{report_type}")
+    lost = report_type == "lost"
+    page_header(
+        "Lost item" if lost else "Found item",
+        f"Report a {report_type} item",
+        ("Tell us what you lost and upload a photograph — the AI will "
+         "search open found reports for the closest matches."
+         if lost else
+         "Thank you for helping. Upload a photograph of the item you found "
+         "and the AI will search open lost reports for its owner."))
+
+    left, right = st.columns([1, 1.35], gap="large")
     analysis = None
     image = None
-    if uploaded is not None:
-        image = Image.open(uploaded)
-        st.image(image, width=320)
-        analysis = analyse_image(image)
-        st.success(f"CNN recognised this as **{DISPLAY[analysis['category']]}** "
-                   f"({min(analysis['confidence'], 0.999):.1%} confidence). "
-                   "You can correct the category below if needed.")
-        st.caption("Other possibilities: " + ", ".join(
-            f"{DISPLAY[c]} {p:.0%}" for c, p in analysis["top3"][1:]))
+    with left:
+        with st.container(border=True):
+            st.markdown("<div class='form-section'>1 · Item photograph</div>",
+                        unsafe_allow_html=True)
+            uploaded = st.file_uploader(
+                "Upload a clear photo of the item",
+                type=["jpg", "jpeg", "png"], key=f"upload_{report_type}",
+                help="A clear, well-lit photo gives the most accurate AI "
+                     "recognition and matching.")
+            if uploaded is not None:
+                image = Image.open(uploaded)
+                analysis = analyse_image(image)
+                st.markdown(f"<img class='preview-img' "
+                            f"src='{pil_data_uri(image)}' alt=''/>",
+                            unsafe_allow_html=True)
+                ai_result_card(analysis)
+                st.caption("Wrong category? You can correct it in the form — "
+                           "matching still uses the photograph itself.")
+            else:
+                empty_state("📷", "No photograph yet",
+                            "The AI matching engine works from the photo, "
+                            "so a report needs one.")
 
-    default_idx = CLASSES.index(analysis["category"]) if analysis else 0
-    with st.form(f"report_{report_type}"):
-        title = st.text_input("Title", placeholder="e.g. Black leather wallet")
-        category = st.selectbox("Category", CLASSES, index=default_idx,
-                                format_func=lambda c: DISPLAY[c])
-        description = st.text_area(
-            "Description (colour, brand, distinguishing marks - "
-            "do not write card numbers or other secrets)")
-        location = st.selectbox("Location", LOCATIONS)
-        item_date = st.date_input("Date", value=date.today())
-        contact_name = st.text_input("Your name")
-        contact_info = st.text_input("Contact (phone / email) - hidden until verified")
-        question = st.text_input(
-            "Verification question for the claimant",
-            placeholder="e.g. What colour is the keychain attached to it?")
-        answer = st.text_input("Correct answer (stored only as a hash)")
-        submitted = st.form_submit_button(f"Submit {report_type} report")
+    with right:
+        with st.container(border=True):
+            st.markdown("<div class='form-section'>2 · Item details</div>",
+                        unsafe_allow_html=True)
+            with st.form(f"report_{report_type}"):
+                title = st.text_input(
+                    "Title *", placeholder="e.g. Black leather wallet")
+                c1, c2 = st.columns(2)
+                default_idx = CLASSES.index(analysis["category"]) if analysis else 0
+                category = c1.selectbox(
+                    "Category *", CLASSES, index=default_idx,
+                    format_func=lambda c: DISPLAY[c],
+                    key=f"cat_{report_type}_"
+                        f"{analysis['category'] if analysis else 'none'}",
+                    help="Pre-filled by the CNN when you upload a photo.")
+                location = c2.selectbox("Location *", LOCATIONS)
+                item_date = st.date_input(
+                    "Date it was " + ("lost" if lost else "found") + " *",
+                    value=date.today(), max_value=date.today())
+                description = st.text_area(
+                    "Description",
+                    placeholder="Colour, brand, size, distinguishing marks…",
+                    help="Never write card numbers, passwords or other "
+                         "secrets here — this text is public.")
+                st.markdown("<div class='form-section'>3 · Contact &amp; privacy</div>",
+                            unsafe_allow_html=True)
+                st.markdown(
+                    "<div class='privacy-note'>🔐 Your contact details are "
+                    "<b>never shown publicly</b>. They are revealed only to "
+                    "someone who answers your verification question "
+                    "correctly.</div>", unsafe_allow_html=True)
+                c3, c4 = st.columns(2)
+                contact_name = c3.text_input("Your name *",
+                                             placeholder="e.g. Ali Raza")
+                contact_info = c4.text_input(
+                    "Phone or email *", placeholder="03xx-xxxxxxx")
+                question = st.text_input(
+                    "Verification question *",
+                    placeholder="e.g. What colour is the keychain attached to it?",
+                    help="Ask something only the real "
+                         + ("owner" if not lost else "finder")
+                         + " would know.")
+                answer = st.text_input(
+                    "Correct answer *",
+                    help="Stored only as a one-way hash — never shown to anyone.")
+                submitted = st.form_submit_button(
+                    f"Submit {report_type} report and find matches")
 
     if submitted:
+        errors = []
         if image is None:
-            st.error("Please upload a photograph - the AI matching needs it.")
-            return
+            errors.append("Upload a photograph — the AI matching needs it.")
         if not title.strip():
-            st.error("Please give the item a title.")
+            errors.append("Give the item a title.")
+        if not contact_name.strip() or not contact_info.strip():
+            errors.append("Add your name and a phone number or email so the "
+                          "other person can reach you after verification.")
+        if not question.strip() or not answer.strip():
+            errors.append("Add a verification question and its correct "
+                          "answer to protect the handover.")
+        if errors:
+            for error in errors:
+                st.error(error)
             return
         item = {
             "report_type": report_type, "title": title.strip(),
@@ -281,116 +693,261 @@ def page_report(conn, report_type: str) -> None:
             "verification_answer": answer.strip(),
         }
         item_id = dbmod.add_item(conn, item, embedding=analysis["embedding"])
-        st.success(f"Report #{item_id} saved. Searching for matches...")
-        opposite = "found" if report_type == "lost" else "lost"
+        st.markdown(
+            f"<div class='success-card'><h3>✅ Report #{item_id} saved</h3>"
+            f"<p>Your {report_type} report is now open. Here are the closest "
+            f"matches the AI found — verify a claim to reveal contact "
+            f"details.</p></div>", unsafe_allow_html=True)
+        st.balloons()
+        opposite = "found" if lost else "lost"
         show_matches(item, analysis["embedding"], conn, opposite)
 
 
 def page_match(conn) -> None:
-    st.subheader("Find matches for a photograph")
-    st.write("Upload a photo without creating a report - the CNN + KNN "
-             "engine will rank the closest open reports.")
-    looking_for = st.radio("I am looking for", ["found", "lost"], horizontal=True,
-                           format_func=lambda v: f"an item that was {v}")
-    uploaded = st.file_uploader("Item photograph", type=["jpg", "jpeg", "png"],
-                                key="match_upload")
-    if uploaded is None:
-        return
-    image = Image.open(uploaded)
-    st.image(image, width=320)
-    analysis = analyse_image(image)
-    st.success(f"CNN recognised this as **{DISPLAY[analysis['category']]}** "
-               f"({min(analysis['confidence'], 0.999):.1%} confidence).")
-    location = st.selectbox("Location (optional, improves ranking)", [""] + LOCATIONS)
-    query = {"category": analysis["category"], "location": location,
-             "item_date": date.today().isoformat()}
-    show_matches(query, analysis["embedding"], conn, looking_for)
+    page_header(
+        "AI matching",
+        "Find matches for a photograph",
+        "Upload a photo without creating a report. The CNN recognises the "
+        "item and KNN ranks the closest open reports with an explainable "
+        "score for every match.")
+
+    left, right = st.columns([1, 1.35], gap="large")
+    with left:
+        with st.container(border=True):
+            st.markdown("<div class='form-section'>Your photograph</div>",
+                        unsafe_allow_html=True)
+            looking_for = st.segmented_control(
+                "I am looking for an item that was",
+                ["found", "lost"], default="found",
+                format_func=lambda v: v.title(), key="match_direction")
+            uploaded = st.file_uploader(
+                "Upload a clear photo of the item",
+                type=["jpg", "jpeg", "png"], key="match_upload")
+            location = st.selectbox(
+                "Location (optional — improves ranking)",
+                ["Any location"] + LOCATIONS)
+            query_date = st.date_input("Date (optional)",
+                                       value=date.today(),
+                                       max_value=date.today())
+            if uploaded is None:
+                empty_state("🖼️", "Waiting for a photograph",
+                            "Matches appear here as soon as you upload one.")
+
+    with right:
+        if uploaded is None:
+            if dbmod.stats(conn)["total"] == 0:
+                empty_state("📭", "No reports to match against yet",
+                            "The board is currently empty, so there is "
+                            "nothing to match a photograph against. "
+                            "Matching starts working as soon as users "
+                            "submit lost and found reports — add the "
+                            "first report to get started.")
+                return
+            empty_state("🎯", "How matching works",
+                        "Image similarity counts for 65% of the score, "
+                        "category 20%, location 10% and date closeness 5%. "
+                        "Upload a photo to see ranked matches with the full "
+                        "breakdown for each one.")
+            return
+        image = Image.open(uploaded)
+        analysis = analyse_image(image)
+        c1, c2 = st.columns([1, 1.4], gap="medium")
+        c1.markdown(f"<img class='preview-img' src='{pil_data_uri(image)}' "
+                    f"alt=''/>", unsafe_allow_html=True)
+        with c2:
+            ai_result_card(analysis)
+        query = {"category": analysis["category"],
+                 "location": "" if location == "Any location" else location,
+                 "item_date": query_date.isoformat()}
+        show_matches(query, analysis["embedding"], conn,
+                     looking_for or "found")
 
 
 def page_browse(conn) -> None:
-    st.subheader("Browse and search reports")
-    cols = st.columns(3)
-    report_type = cols[0].selectbox("Type", ["All", "lost", "found"])
-    category = cols[1].selectbox("Category", ["All"] + CLASSES,
-                                 format_func=lambda c: DISPLAY.get(c, c))
-    search = cols[2].text_input("Search title, description or location")
+    page_header(
+        "All reports",
+        "Browse reports",
+        "Search every open lost and found report. Open a card's "
+        "verification panel to contact the reporter safely.")
+
+    with st.container(border=True):
+        cols = st.columns([1, 1, 1.6], gap="medium")
+        report_type = cols[0].segmented_control(
+            "Type", ["All", "lost", "found"], default="All",
+            format_func=lambda v: v.title(), key="browse_type")
+        category = cols[1].selectbox(
+            "Category", ["All"] + CLASSES,
+            format_func=lambda c: DISPLAY.get(c, c))
+        search = cols[2].text_input(
+            "Search", placeholder="Title, description or location…")
     items = dbmod.list_items(
         conn,
-        report_type=None if report_type == "All" else report_type,
+        report_type=None if report_type in (None, "All") else report_type,
         category=category, search=search.strip())
-    st.caption(f"{len(items)} open report(s)")
-    for row_start in range(0, len(items), 3):
-        cols = st.columns(3)
-        for col, item in zip(cols, items[row_start:row_start + 3]):
-            with col:
-                item_card(conn, item)
+    st.markdown(f"<p class='section-sub' style='margin-top:1rem'>"
+                f"<b>{len(items)}</b> open report(s) found</p>",
+                unsafe_allow_html=True)
+    if not items:
+        if dbmod.stats(conn)["total"] == 0:
+            empty_state("📭", "No reports yet",
+                        "Nobody has reported an item so far. Reports "
+                        "submitted by users will appear here — be the "
+                        "first to add one.")
+            cta = st.columns([1, 1, 2.2], gap="medium")
+            cta[0].button("Report a lost item", icon=":material/search:",
+                          type="primary", width="stretch",
+                          on_click=go_to, args=("Report Lost Item",),
+                          key="browse_cta_lost")
+            cta[1].button("Report a found item",
+                          icon=":material/inventory_2:", width="stretch",
+                          on_click=go_to, args=("Report Found Item",),
+                          key="browse_cta_found")
+        else:
+            empty_state("🔍", "No reports match your filters",
+                        "Try a different category or clear the search text.")
+        return
+    report_grid(conn, items)
 
 
 def page_model() -> None:
-    st.subheader("Model and evaluation")
-    st.write(
-        "The AI core uses only the two permitted algorithms for this "
-        "project: a **convolutional neural network** (4 convolutional "
-        "blocks, global average pooling, 128-unit embedding layer, "
-        "softmax classifier - about 260k parameters) trained from scratch, "
-        "and **K-nearest neighbours** over the CNN embeddings for "
-        "similarity retrieval. No ready-made AI service is used.")
+    page_header(
+        "Under the hood",
+        "Model & evaluation",
+        "Only the two permitted algorithms power this project — a CNN "
+        "trained from scratch and KNN retrieval. No ready-made AI service, "
+        "and every number below is measured on photographs the model never "
+        "saw during training.")
     if not METRICS_PATH.exists():
         st.info("Metrics file not found - run `python src/train.py` first.")
         return
     metrics = json.loads(METRICS_PATH.read_text())
-    cols = st.columns(4)
-    cols[0].metric("Test accuracy", f"{metrics['accuracy']:.1%}")
-    cols[1].metric("Macro F1", f"{metrics['macro_f1']:.1%}")
-    cols[2].metric("Retrieval Recall@1", f"{metrics['retrieval']['recall_at_1']:.1%}")
-    cols[3].metric("Retrieval Recall@5", f"{metrics['retrieval']['recall_at_5']:.1%}")
-    st.caption(
-        f"Evaluated on {metrics['test_images']} unseen test images "
-        f"(train {metrics['dataset_sizes']['train']} / "
-        f"validation {metrics['dataset_sizes']['val']} / "
-        f"test {metrics['dataset_sizes']['test']}, split by source photograph "
-        "so no image leaks between splits).")
-    cols = st.columns(2)
-    if (ROOT / "model" / "confusion_matrix.png").exists():
-        cols[0].image(str(ROOT / "model" / "confusion_matrix.png"),
-                      caption="Confusion matrix on the test set")
-    if (ROOT / "model" / "training_curves.png").exists():
-        cols[1].image(str(ROOT / "model" / "training_curves.png"),
-                      caption="Training loss and accuracy")
-    st.subheader("Per-category results")
-    st.dataframe(
-        [{"Category": DISPLAY[c], "Precision": round(v["precision"], 3),
-          "Recall": round(v["recall"], 3), "F1": round(v["f1"], 3),
-          "Test images": v["support"]}
-         for c, v in metrics["per_class"].items()],
-        width="stretch", hide_index=True)
-    st.subheader("Known limitations")
-    st.write(
-        "- The CNN recognises 10 common categories; unusual items fall back "
-        "to the closest category, so the reporter can always correct it.\n"
-        "- Similarity is visual, not proof of ownership - the verification "
-        "question and a physical check complete the handover.\n"
-        "- Training photographs come from public datasets, so very dark or "
-        "blurry campus photos may match less reliably.")
+
+    cards = [
+        ("🎯", "#e6f6ec", f"{metrics['accuracy']:.1%}", "Test accuracy"),
+        ("⚖️", "#e8f1fb", f"{metrics['macro_f1']:.1%}", "Macro F1 score"),
+        ("🥇", "#fffaeb", f"{metrics['retrieval']['recall_at_1']:.1%}",
+         "Retrieval Recall@1"),
+        ("🏆", "#f3eafd", f"{metrics['retrieval']['recall_at_5']:.1%}",
+         "Retrieval Recall@5"),
+    ]
+    cols = st.columns(4, gap="medium")
+    for col, (icon, bg, num, lbl) in zip(cols, cards):
+        col.markdown(
+            f"<div class='stat-card'><div class='icon' style='background:{bg}'>{icon}</div>"
+            f"<div class='num'>{num}</div><div class='lbl'>{lbl}</div></div>",
+            unsafe_allow_html=True)
+    sizes = metrics["dataset_sizes"]
+    st.caption(f"Evaluated on {metrics['test_images']} unseen test images "
+               f"(train {sizes['train']} / validation {sizes['val']} / "
+               f"test {sizes['test']}), split by source photograph so no "
+               "image can leak between splits.")
+
+    st.markdown("<div class='section-title'>The two algorithms</div>",
+                unsafe_allow_html=True)
+    cols = st.columns(2, gap="medium")
+    cols[0].markdown(
+        "<div class='step-card'><h3>🧠 Convolutional Neural Network</h3>"
+        "<p>Four convolutional blocks, global average pooling, a 128-unit "
+        "embedding layer and a softmax classifier — about 260k parameters, "
+        "implemented and trained from scratch in NumPy. It predicts the "
+        "item category and produces the image embedding used for "
+        "matching.</p></div>", unsafe_allow_html=True)
+    cols[1].markdown(
+        "<div class='step-card'><h3>🎯 K-Nearest Neighbours</h3>"
+        "<p>Cosine-distance KNN over the CNN embeddings retrieves the "
+        "visually closest reports of the opposite type. The final score "
+        "adds transparent context signals — category, location and date — "
+        "so every match can be explained.</p></div>", unsafe_allow_html=True)
+
+    st.markdown("<div class='section-title'>Training evidence</div>",
+                unsafe_allow_html=True)
+    cols = st.columns(2, gap="medium")
+    for col, fname, caption in [
+            (cols[0], "confusion_matrix.png", "Confusion matrix on the test set"),
+            (cols[1], "training_curves.png", "Training loss and accuracy")]:
+        path = ROOT / "model" / fname
+        if path.exists():
+            with col:
+                with st.container(border=True):
+                    st.image(str(path), width="stretch")
+                    st.caption(caption)
+
+    st.markdown("<div class='section-title'>Per-category results</div>"
+                "<p class='section-sub'>Precision, recall and F1 for each "
+                "of the ten item categories on the unseen test set.</p>",
+                unsafe_allow_html=True)
+    with st.container(border=True):
+        st.dataframe(
+            [{"Category": DISPLAY[c], "Precision": v["precision"],
+              "Recall": v["recall"], "F1": v["f1"],
+              "Test images": v["support"]}
+             for c, v in metrics["per_class"].items()],
+            width="stretch", hide_index=True,
+            column_config={
+                "Precision": st.column_config.ProgressColumn(
+                    "Precision", min_value=0, max_value=1, format="%.2f"),
+                "Recall": st.column_config.ProgressColumn(
+                    "Recall", min_value=0, max_value=1, format="%.2f"),
+                "F1": st.column_config.ProgressColumn(
+                    "F1", min_value=0, max_value=1, format="%.2f"),
+            })
+
+    st.markdown("<div class='section-title'>Known limitations</div>",
+                unsafe_allow_html=True)
+    limits = [
+        ("Ten categories", "The CNN recognises 10 common categories; "
+         "unusual items fall back to the closest one, so the reporter can "
+         "always correct the category."),
+        ("Similarity ≠ ownership", "Visual similarity is not proof of "
+         "ownership — the verification question and a physical check "
+         "complete the handover."),
+        ("Photo quality", "Training photographs come from public datasets, "
+         "so very dark or blurry campus photos may match less reliably."),
+    ]
+    cols = st.columns(3, gap="medium")
+    for col, (title, text) in zip(cols, limits):
+        col.markdown(f"<div class='step-card'><h3>{title}</h3><p>{text}</p></div>",
+                     unsafe_allow_html=True)
+
+
+# ------------------------------------------------------------------ shell
+def sidebar(conn) -> str:
+    stats = dbmod.stats(conn)
+    with st.sidebar:
+        st.markdown(
+            "<div class='brand'><div class='brand-mark'>"
+            "<svg width='26' height='26' viewBox='0 0 24 24' fill='none' "
+            "stroke='white' stroke-width='2.4' stroke-linecap='round'>"
+            "<circle cx='10.5' cy='10.5' r='6.5'/><path d='M15.5 15.5 L21 21'/>"
+            "</svg></div><div><div class='brand-name'>Lost &amp; Found AI</div>"
+            "<div class='brand-sub'>Campus item recovery, powered by CNN + KNN</div>"
+            "</div></div>", unsafe_allow_html=True)
+        st.markdown("<div class='nav-label'>Menu</div>", unsafe_allow_html=True)
+        current = st.session_state.get("page", "Home")
+        for name, icon in PAGES:
+            st.button(name, icon=icon, width="stretch",
+                      type="primary" if name == current else "secondary",
+                      key=f"nav_{name}", on_click=go_to, args=(name,))
+        st.markdown(
+            f"<div class='side-card'><b>Live board</b>"
+            f"<div class='side-stats'>"
+            f"<div class='side-stat'><div class='n'>{stats['open_lost']}</div>"
+            f"<div class='t'>Lost</div></div>"
+            f"<div class='side-stat'><div class='n'>{stats['open_found']}</div>"
+            f"<div class='t'>Found</div></div>"
+            f"<div class='side-stat'><div class='n'>{stats['resolved']}</div>"
+            f"<div class='t'>Reunited</div></div></div></div>"
+            f"<div class='side-card'><b>Artificial Intelligence CCA Project</b><br/>"
+            f"<span class='dim'>Wasif Ali (245187) · Haseeb Shah (245391)<br/>"
+            f"Instructor: Mustajab Hussain<br/>"
+            f"Air University, Kamra Campus · BSCS-F24B</span></div>",
+            unsafe_allow_html=True)
+    return st.session_state.get("page", "Home")
 
 
 def main() -> None:
-    st.markdown(
-        "<div class='hero'><h1>Lost &amp; Found AI</h1>"
-        "<p>Report a lost or found item - a CNN recognises it and KNN "
-        "matching reconnects it with its owner.</p></div>",
-        unsafe_allow_html=True)
     conn = get_conn()
-    page = st.sidebar.radio(
-        "Menu",
-        ["Home", "Report Lost Item", "Report Found Item",
-         "Find Matches", "Browse Reports", "Model & Evaluation"])
-    st.sidebar.markdown("---")
-    st.sidebar.caption(
-        "Artificial Intelligence CCA Project\n\n"
-        "Wasif Ali (245187) · Haseeb Shah (245391)\n\n"
-        "Instructor: Mustajab Hussain\n\n"
-        "Air University, Kamra Campus")
+    page = sidebar(conn)
     if page == "Home":
         page_home(conn)
     elif page == "Report Lost Item":
@@ -403,6 +960,10 @@ def main() -> None:
         page_browse(conn)
     else:
         page_model()
+    st.markdown(
+        "<div class='footer'><span>Lost &amp; Found AI — CNN + KNN campus "
+        "item recovery</span><span>Wasif Ali · Haseeb Shah · Air University "
+        "Kamra</span></div>", unsafe_allow_html=True)
 
 
 if __name__ == "__main__":

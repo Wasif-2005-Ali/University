@@ -40,9 +40,10 @@ streamlit run app.py
 ```
 
 Then open the URL Streamlit prints (usually http://localhost:8501).
-Sample listings are loaded automatically on first run so matching can be
-tried immediately. Example: open **Find Matches**, upload any wallet or
-backpack photo, and the closest found reports are ranked with scores.
+The app starts with an empty database — there are no sample or dummy
+listings. Every report shown is submitted by a real user through the
+**Report Lost Item** / **Report Found Item** pages, and AI matching
+starts working as soon as reports exist on both sides.
 
 ## How it works
 
@@ -89,7 +90,7 @@ src/db.py               SQLite storage + verification-claim logic
 src/prepare_dataset.py  dataset download/build from open sources
 src/train.py            training + evaluation + plots
 model/                  trained weights, metrics, confusion matrix, curves
-data/sample_items/      sample listing photos used by the demo
+data/                   runtime database + uploaded report photos (created on first run)
 docs/report/            project report (PDF + DOCX)
 docs/slides/            presentation (PPTX)
 docs/screenshots/       UI screenshots used in the report
