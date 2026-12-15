@@ -1,0 +1,115 @@
+# Lost & Found AI
+
+An AI-powered lost-and-found platform for a university campus. Users report
+a lost or found item with a photograph; a **convolutional neural network
+(CNN)** recognises the item category and produces an image embedding, and
+**K-nearest neighbours (KNN)** over those embeddings retrieves the most
+similar reports of the opposite type. Contact details stay hidden until a
+claimant answers the reporter's verification question.
+
+**Artificial Intelligence CCA Project** — Air University, Kamra Campus
+(BSCS-F24B)
+
+| | |
+|---|---|
+| Group members | Wasif Ali (245187), Haseeb Shah (245391) |
+| Instructor | Mustajab Hussain |
+| Algorithms | CNN (computer vision) + KNN (machine learning) — both from the permitted list; no ready-made AI service |
+| Interface | Streamlit web app (Python) |
+
+## Features
+
+- Report lost / found items with a photo, location, date and description
+- CNN category recognition for 10 item types: backpack, book, bottle,
+  handbag, headphones, keys, laptop, mobile phone, umbrella, wallet
+- Instant top-5 match suggestions with an explainable score
+  (image similarity 65%, category 20%, location 10%, date 5%)
+- Browse and search open reports by type, category and keyword
+- Privacy-safe claim flow: contact details are revealed only after the
+  claimant answers a verification question (answer stored as a hash)
+- Model & evaluation page with test metrics, confusion matrix and
+  per-category results
+
+## Run it
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate   |   Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Then open the URL Streamlit prints (usually http://localhost:8501).
+Sample listings are loaded automatically on first run so matching can be
+tried immediately. Example: open **Find Matches**, upload any wallet or
+backpack photo, and the closest found reports are ranked with scores.
+
+## How it works
+
+```
+photo -> resize/normalise -> CNN -> category + 128-d embedding
+embedding -> KNN (cosine) over opposite-type reports
+          -> combined score (image/category/location/date)
+          -> top-5 candidates -> verification question -> contact revealed
+```
+
+The CNN (4 convolutional blocks, global average pooling, 128-unit
+embedding layer, softmax classifier; 259,594 parameters) is implemented
+and trained from scratch in NumPy (`src/cnn.py`). This keeps the solution
+inside the permitted algorithm list, makes every step explainable, and
+produces a model file of a few MB that runs on a free CPU-only deployment.
+
+## Dataset and training
+
+Training images come from openly licensed sources — object crops from
+[Open Images](https://storage.googleapis.com/openimages/web/index.html)
+(CC BY 2.0) for 8 categories and CC-licensed images via
+[Openverse](https://openverse.org) for `wallet` and `keys`. Images are
+split into train/validation/test **by source photograph** so no photo can
+leak between splits; every image's source and licence are recorded in the
+dataset manifest.
+
+```bash
+python src/prepare_dataset.py --out data/dataset   # download + build dataset
+python src/train.py --data data/dataset --out model  # train + evaluate
+python -m pytest tests -q                            # unit tests
+```
+
+Evaluation is on the unseen test split: accuracy, macro precision /
+recall / F1, a confusion matrix, and KNN retrieval Recall@1 / Recall@5.
+See `model/metrics.json` for the exact numbers of the shipped model.
+
+## Repository layout
+
+```
+app.py                  Streamlit application
+src/cnn.py              CNN implementation (NumPy, from scratch)
+src/matching.py         KNN retrieval + explainable match scoring
+src/db.py               SQLite storage + verification-claim logic
+src/prepare_dataset.py  dataset download/build from open sources
+src/train.py            training + evaluation + plots
+model/                  trained weights, metrics, confusion matrix, curves
+data/sample_items/      sample listing photos used by the demo
+docs/report/            project report (PDF + DOCX)
+docs/slides/            presentation (PPTX)
+docs/screenshots/       UI screenshots used in the report
+docs/workflow_diagram.png, docs/cnn_architecture.png
+tests/                  unit tests (CNN gradients, matching, database)
+requirements.txt        app dependencies
+```
+
+## Limitations
+
+- The CNN recognises 10 common categories; unusual items fall back to the
+  closest category and the reporter can always correct it.
+- Visual similarity is not proof of ownership — the verification question
+  and a physical check complete the handover.
+- Training photos come from public datasets, so very dark or blurry
+  campus photos may match less reliably.
+
+## References
+
+- Open Images dataset — https://storage.googleapis.com/openimages/web/index.html
+- Openverse API — https://api.openverse.org
+- Streamlit documentation — https://docs.streamlit.io
+- scikit-learn (KNN, metrics) — https://scikit-learn.org

@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+data/dataset/
+data/cache/
+data/uploads/
+data/lost_found.db
+*.pyc
