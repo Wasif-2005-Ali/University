@@ -133,3 +133,13 @@ requirements.txt        app dependencies
 Set `DATABASE_URL` in Streamlit secrets to a PostgreSQL (Neon) connection
 string and reports, photos, categories and locations are stored permanently
 in the cloud database. Without it, the app uses a local SQLite file.
+
+
+## Friendly claim flow
+
+Lost reports have no verification question: the owner may add a private
+identifying mark (nishani, never shown publicly) and a finder who leaves
+their own contact sees the owner's contact directly. Found reports may set
+a private detail question; close answers are accepted (dark black / kala
+for black), failed claims are saved for the admin, and every reporter gets
+a 6-digit manage code to mark their report reunited.

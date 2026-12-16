@@ -19,6 +19,7 @@ import hashlib
 import hmac
 import html
 import os
+import random
 import json
 import sys
 import uuid
@@ -445,41 +446,85 @@ def item_card(conn, item: dict) -> None:
             + confidence_html(item),
             unsafe_allow_html=True)
         claim_form(conn, item)
+        manage_form(conn, item)
 
 
 def claim_form(conn, item: dict) -> None:
-    label = ("This is mine — verify to contact the finder"
-             if item["report_type"] == "found"
-             else "I found this — verify to contact the owner")
-    with st.expander(f"🔐 {label}"):
+    found = item["report_type"] == "found"
+    has_question = bool(item.get("verification_question"))
+    label = ("This is mine — contact the finder" if found
+             else "I found this — contact the owner")
+    with st.expander(f"🤝 {label}"):
         if st.session_state.get(f"claimed_{item['id']}"):
-            st.success("Verified — you can now contact the reporter:")
+            st.success("You can now contact the reporter:")
             st.markdown(f"**{esc(item.get('contact_name') or 'Reporter')}** · "
                         f"{esc(item.get('contact_info') or 'via campus office')}")
+            st.caption("Meet in a public place on campus for the handover.")
             return
-        st.caption("Contact details stay hidden until you answer the "
-                   "reporter's verification question. This protects the "
-                   "real owner from false claims.")
-        if item.get("verification_question"):
-            st.markdown(f"**Verification question:** "
+        if found and has_question:
+            st.caption("The finder kept one private detail to check the real "
+                       "owner. Answer in your own words — close answers "
+                       "like “dark black” for “black” are accepted.")
+            st.markdown(f"**Finder's question:** "
                         f"{esc(item['verification_question'])}")
+        elif found:
+            st.caption("Leave your name and contact, and the finder's "
+                       "contact will be shown to you directly.")
+        else:
+            st.caption("Leave your name and contact, and the owner's "
+                       "contact will be shown to you directly. No "
+                       "verification question — the owner is waiting for "
+                       "your call.")
         with st.form(f"claim_{item['id']}"):
-            name = st.text_input("Your name", placeholder="e.g. Ali Raza")
-            answer = st.text_input("Your answer",
-                                   placeholder="Answer the question above")
-            message = st.text_area("Message for the reporter (optional)",
-                                   placeholder="e.g. I can meet at the library desk at 2 pm.")
-            submitted = st.form_submit_button("Verify and reveal contact")
+            name = st.text_input("Your name *", placeholder="e.g. Ali Raza")
+            contact = st.text_input("Your phone or email *",
+                                    placeholder="03xx-xxxxxxx")
+            answer = ""
+            if found and has_question:
+                answer = st.text_input(
+                    "Your answer *",
+                    placeholder="e.g. dark black, kala, black leather…")
+            message = st.text_area(
+                "Message (optional)",
+                placeholder="e.g. I can meet at the library desk at 2 pm.")
+            submitted = st.form_submit_button(
+                "Verify and show contact" if (found and has_question)
+                else "Show contact")
         if submitted:
-            if not name.strip() or not answer.strip():
-                st.error("Please enter your name and your answer.")
-            elif dbmod.verify_claim(conn, item["id"], answer, name, message):
+            if not name.strip() or not contact.strip():
+                st.error("Please enter your name and phone/email so the "
+                         "other person can reach you too.")
+            elif found and has_question and not answer.strip():
+                st.error("Please write your answer — close answers are fine.")
+            elif dbmod.verify_claim(conn, item["id"], answer, name, message,
+                                    claimant_contact=contact.strip()):
                 st.session_state[f"claimed_{item['id']}"] = True
                 st.rerun()
             else:
-                st.error("That answer does not match, so the contact details "
-                         "stay hidden. Try again, or visit the campus office "
-                         "with proof of ownership.")
+                st.warning(
+                    "Your answer did not match the finder's private detail, "
+                    "so the contact stays hidden for now. Your claim has "
+                    "been saved — try again with another detail you "
+                    "remember (colour, sticker, contents…), or ask the "
+                    "admin/campus office for help with proof like an old "
+                    "photo of the item.")
+
+
+def manage_form(conn, item: dict) -> None:
+    """Reporter can mark their own report reunited with its manage code."""
+    with st.expander("✅ This is resolved — mark as reunited"):
+        st.caption("Only the reporter can do this, with the 6-digit code "
+                   "shown when the report was submitted.")
+        with st.form(f"manage_{item['id']}"):
+            code = st.text_input("Manage code", placeholder="6-digit code")
+            submitted = st.form_submit_button("Mark as reunited")
+        if submitted:
+            if dbmod.manage_code_ok(conn, item["id"], code.strip()):
+                dbmod.mark_resolved(conn, item["id"])
+                st.success("Marked as reunited. Thank you!")
+                st.rerun()
+            else:
+                st.error("That code does not match this report.")
 
 
 def match_card(conn, rank: int, result: dict) -> None:
@@ -728,23 +773,41 @@ def page_report(conn, report_type: str) -> None:
                             unsafe_allow_html=True)
                 st.markdown(
                     "<div class='privacy-note'>🔐 Your contact details are "
-                    "<b>never shown publicly</b>. They are revealed only to "
-                    "someone who answers your verification question "
-                    "correctly.</div>", unsafe_allow_html=True)
+                    "<b>never shown publicly</b>. "
+                    + ("A finder who leaves their own name and contact can "
+                       "see them, so they can call you directly.</div>"
+                       if lost else
+                       "The owner sees them after answering your private "
+                       "detail question — close answers are accepted.</div>"),
+                    unsafe_allow_html=True)
                 c3, c4 = st.columns(2)
                 contact_name = c3.text_input("Your name *",
                                              placeholder="e.g. Ali Raza")
                 contact_info = c4.text_input(
                     "Phone or email *", placeholder="03xx-xxxxxxx")
-                question = st.text_input(
-                    "Verification question *",
-                    placeholder="e.g. What colour is the keychain attached to it?",
-                    help="Ask something only the real "
-                         + ("owner" if not lost else "finder")
-                         + " would know.")
-                answer = st.text_input(
-                    "Correct answer *",
-                    help="Stored only as a one-way hash — never shown to anyone.")
+                question = ""
+                answer = ""
+                private_mark = ""
+                if lost:
+                    private_mark = st.text_input(
+                        "Private identifying mark / nishani (optional)",
+                        placeholder="e.g. small scratch on the back, blue "
+                                    "sticker inside",
+                        help="Only you and the admin can see this — it is "
+                             "never shown publicly. It helps prove the item "
+                             "is yours at handover.")
+                else:
+                    question = st.text_input(
+                        "Private detail question (recommended)",
+                        placeholder="e.g. What colour is the keychain "
+                                    "attached to it?",
+                        help="Ask something only the real owner would know. "
+                             "Leave blank if you want direct contact.")
+                    answer = st.text_input(
+                        "Expected answer",
+                        placeholder="e.g. black",
+                        help="Close answers are accepted (dark black, kala "
+                             "etc.). Never shown publicly.")
                 submitted = st.form_submit_button(
                     f"Submit {report_type} report and find matches")
 
@@ -761,9 +824,14 @@ def page_report(conn, report_type: str) -> None:
         if not contact_name.strip() or not contact_info.strip():
             errors.append("Add your name and a phone number or email so the "
                           "other person can reach you after verification.")
-        if not question.strip() or not answer.strip():
-            errors.append("Add a verification question and its correct "
-                          "answer to protect the handover.")
+        if bool(question.strip()) != bool(answer.strip()):
+            errors.append("Write both the private detail question and its "
+                          "expected answer, or leave both blank for direct "
+                          "contact.")
+        digits = "".join(ch for ch in contact_info if ch.isdigit())
+        if contact_info.strip() and "@" not in contact_info and len(digits) < 10:
+            errors.append("Phone number looks incomplete — write a full "
+                          "number like 03xx-xxxxxxx, or an email address.")
         if errors:
             for error in errors:
                 st.error(error)
@@ -783,13 +851,18 @@ def page_report(conn, report_type: str) -> None:
             "contact_info": contact_info.strip(),
             "verification_question": question.strip(),
             "verification_answer": answer.strip(),
+            "private_mark": private_mark.strip(),
         }
+        manage_code = f"{random.randint(0, 999999):06d}"
+        item["manage_code"] = manage_code
         item_id = dbmod.add_item(conn, item, embedding=analysis["embedding"])
         st.markdown(
             f"<div class='success-card'><h3>✅ Report #{item_id} saved</h3>"
             f"<p>Your {report_type} report is now open. Here are the closest "
-            f"matches the AI found — verify a claim to reveal contact "
-            f"details.</p></div>", unsafe_allow_html=True)
+            f"matches the AI found below.</p>"
+            f"<p>🔑 Your manage code is <b>{manage_code}</b> — save a "
+            f"screenshot. You will need it to mark this report reunited."
+            f"</p></div>", unsafe_allow_html=True)
         st.balloons()
         opposite = "found" if lost else "lost"
         show_matches(item, analysis["embedding"], conn, opposite)
@@ -1158,6 +1231,22 @@ def page_admin(conn) -> None:
                     dbmod.update_location(conn, loc, renamed, loc_active)
                     st.success("Location updated.")
                     st.rerun()
+
+    st.markdown("<div class='section-title'>Recent claims</div>",
+                unsafe_allow_html=True)
+    st.caption("Every contact request is recorded here, including answers "
+               "that did not match, so genuine owners can still be helped.")
+    claims = dbmod.list_claims(conn)
+    if not claims:
+        st.caption("No claims yet.")
+    for claim in claims[:20]:
+        mark = "✅ verified" if claim.get("verified") else "⚠️ answer did not match"
+        st.markdown(
+            f"- **{esc(claim.get('item_title') or 'Item')}** "
+            f"({esc(claim.get('item_type') or '')}) — "
+            f"{esc(claim.get('claimant_name') or 'Unknown')} · "
+            f"{esc(claim.get('claimant_contact') or 'no contact')} · {mark}"
+            + (f" · “{esc(claim['message'])}”" if claim.get("message") else ""))
 
     st.markdown("<div class='section-title'>All reports</div>",
                 unsafe_allow_html=True)
