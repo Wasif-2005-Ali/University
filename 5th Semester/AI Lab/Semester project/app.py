@@ -567,7 +567,8 @@ def clear_caches() -> None:
 def category_options(conn) -> tuple[list[str], dict[str, str]]:
     """Active categories as slugs + grouped display labels."""
     cats = cached_categories()
-    labels = {c["slug"]: f"{c['group_name']} — {c['name']}" for c in cats}
+    labels = {c["slug"]: (c["name"] if c["group_name"] in ("Categories", "Other")
+                          else f"{c['group_name']} — {c['name']}") for c in cats}
     return [c["slug"] for c in cats], labels
 
 
@@ -905,7 +906,7 @@ def page_home(conn) -> None:
             f"<h3>{title}</h3><p>{text}</p></div>", unsafe_allow_html=True)
 
     st.markdown("<div class='section-title'>Items the AI recognises</div>"
-                "<p class='section-sub'>Ten common campus item categories, "
+                "<p class='section-sub'>Eleven common campus item categories, "
                 "trained from scratch on openly licensed photographs.</p>",
                 unsafe_allow_html=True)
     st.markdown("<div class='chip-row'>" + "".join(
