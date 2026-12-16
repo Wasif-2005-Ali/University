@@ -622,6 +622,17 @@ def confidence_html(item: dict) -> str:
             f"{bar(conf)}<b>{conf:.0%}</b></div>")
 
 
+def queue_toast(message: str) -> None:
+    st.session_state["pending_toast"] = message
+
+
+@st.dialog("Item photo", width="large")
+def photo_dialog(uri: str, title: str) -> None:
+    st.markdown(f"<img src='{uri}' style='width:100%;border-radius:14px' "
+                f"alt=''/>", unsafe_allow_html=True)
+    st.caption(f"{title} — use the ✕ in the corner to close.")
+
+
 def item_card(conn, item: dict) -> None:
     with st.container(border=True):
         uri = item.get("image_data") or (
@@ -636,6 +647,9 @@ def item_card(conn, item: dict) -> None:
                if item.get("description") else "")
             + confidence_html(item),
             unsafe_allow_html=True)
+        if uri and st.button("🔍 View full photo",
+                             key=f"view_photo_{item['id']}_{st.session_state.get('page','')}"):
+            photo_dialog(uri, item["title"])
         if item.get("contact_public"):
             st.success(f"📞 Finder contact (public): "
                        f"{item.get('contact_name') or 'Finder'} · "
@@ -650,7 +664,8 @@ def claim_form(conn, item: dict) -> None:
     has_question = bool(item.get("verification_question"))
     label = ("This is mine — contact the finder" if found
              else "I found this — contact the owner")
-    with st.expander(f"🤝 {label}"):
+    _ev = st.session_state.get(f"exp_ver_{item['id']}", 0)
+    with st.expander(f"🤝 {label}", key=f"claim_exp_{item['id']}_{_ev}"):
         if st.session_state.get(f"claimed_{item['id']}"):
             st.success("You can now contact the reporter:")
             st.markdown(f"**{esc(item.get('contact_name') or 'Reporter')}** · "
@@ -675,7 +690,7 @@ def claim_form(conn, item: dict) -> None:
                        "contact will be shown to you directly. No "
                        "verification question — the owner is waiting for "
                        "your call.")
-        with st.form(f"claim_{item['id']}"):
+        with st.form(f"claim_{item['id']}", clear_on_submit=True):
             name = st.text_input("Your name *", placeholder="e.g. Ali Raza")
             contact = st.text_input("Your phone or email *",
                                     placeholder="03xx-xxxxxxx")
@@ -712,11 +727,13 @@ def claim_form(conn, item: dict) -> None:
 
 def manage_form(conn, item: dict) -> None:
     """Reporter can mark their own report reunited with its manage code."""
-    with st.expander("✅ This is resolved — mark as reunited"):
+    _ev = st.session_state.get(f"exp_ver_{item['id']}", 0)
+    with st.expander("✅ This is resolved — mark as reunited",
+                     key=f"manage_exp_{item['id']}_{_ev}"):
         st.caption("Only the reporter can do this. Use the 6-digit code "
                    "shown when the report was submitted — or, if you forgot "
                    "the code, the phone/email you gave in the report.")
-        with st.form(f"manage_{item['id']}"):
+        with st.form(f"manage_{item['id']}", clear_on_submit=True):
             code = st.text_input("Manage code (if you remember it)",
                                  placeholder="6-digit code")
             contact = st.text_input(
@@ -728,7 +745,9 @@ def manage_form(conn, item: dict) -> None:
                     or dbmod.reporter_contact_ok(conn, item["id"], contact)):
                 dbmod.mark_resolved(conn, item["id"])
                 clear_caches()
-                st.success("Marked as reunited. Thank you!")
+                st.session_state[f"exp_ver_{item['id']}"] = \
+                    st.session_state.get(f"exp_ver_{item['id']}", 0) + 1
+                queue_toast("🎉 Marked as reunited!")
                 st.rerun()
             else:
                 st.error("Code/contact does not match this report. "
@@ -740,7 +759,9 @@ def admin_delete(conn, item: dict) -> None:
     """Admin can delete any report directly from its card."""
     if not st.session_state.get("is_admin"):
         return
-    with st.expander("🛡️ Admin: delete this report"):
+    _ev = st.session_state.get(f"exp_ver_{item['id']}", 0)
+    with st.expander("🛡️ Admin: delete this report",
+                     key=f"adm_exp_{item['id']}_{_ev}"):
         st.caption("Admin only. This permanently deletes the report "
                    "and its claims.")
         confirm = st.checkbox("Yes, delete permanently",
@@ -749,7 +770,7 @@ def admin_delete(conn, item: dict) -> None:
                      disabled=not confirm):
             dbmod.delete_item(conn, item["id"])
             clear_caches()
-            st.success("Report deleted.")
+            queue_toast("🗑️ Report deleted.")
             st.rerun()
 
 
@@ -764,6 +785,9 @@ def match_card(conn, rank: int, result: dict) -> None:
             if uri:
                 st.markdown(f"<img class='match-img' src='{uri}' alt=''/>",
                             unsafe_allow_html=True)
+                if st.button("🔍 Full photo",
+                             key=f"view_match_{result['id']}"):
+                    photo_dialog(uri, result["title"])
         with cols[1]:
             st.markdown(
                 f"<span class='rank-badge'>#{rank}</span> &nbsp;{badges_html(result)}"
@@ -924,6 +948,17 @@ def page_report(conn, report_type: str) -> None:
          "Thank you for helping. Upload a photograph of the item you found "
          "and the AI will search open lost reports for its owner."))
 
+    _ver = st.session_state.get(f"form_ver_{report_type}", 0)
+    _last = st.session_state.get(f"last_report_{report_type}")
+    if _last:
+        st.markdown(
+            f"<div class='success-card'><h3>✅ {_last['title']}</h3>"
+            f"<p>Report #{_last['id']} is now open. Closest matches are "
+            f"below the form.</p>"
+            f"<p>🔑 Your manage code is <b>{_last['code']}</b> — save a "
+            f"screenshot. You will need it to mark this report reunited "
+            f"(or use your report phone/email).</p></div>",
+            unsafe_allow_html=True)
     left, right = st.columns([1, 1.35], gap="large")
     analysis = None
     image = None
@@ -933,7 +968,7 @@ def page_report(conn, report_type: str) -> None:
                         unsafe_allow_html=True)
             uploaded = st.file_uploader(
                 "Upload a clear photo of the item",
-                type=["jpg", "jpeg", "png"], key=f"upload_{report_type}",
+                type=["jpg", "jpeg", "png"], key=f"upload_{report_type}_{_ver}",
                 help="A clear, well-lit photo gives the most accurate AI "
                      "recognition and matching.")
             if uploaded is not None:
@@ -954,7 +989,7 @@ def page_report(conn, report_type: str) -> None:
         with st.container(border=True):
             st.markdown("<div class='form-section'>2 · Item details</div>",
                         unsafe_allow_html=True)
-            with st.form(f"report_{report_type}"):
+            with st.form(f"report_{report_type}", clear_on_submit=True):
                 title = st.text_input(
                     "Title *", placeholder="e.g. Black leather wallet")
                 c1, c2 = st.columns(2)
@@ -1095,16 +1130,19 @@ def page_report(conn, report_type: str) -> None:
         item["manage_code"] = manage_code
         item_id = dbmod.add_item(conn, item, embedding=analysis["embedding"])
         clear_caches()
-        st.markdown(
-            f"<div class='success-card'><h3>✅ Report #{item_id} saved</h3>"
-            f"<p>Your {report_type} report is now open. Here are the closest "
-            f"matches the AI found below.</p>"
-            f"<p>🔑 Your manage code is <b>{manage_code}</b> — save a "
-            f"screenshot. You will need it to mark this report reunited."
-            f"</p></div>", unsafe_allow_html=True)
-        st.balloons()
-        opposite = "found" if lost else "lost"
-        show_matches(item, analysis["embedding"], conn, opposite)
+        st.session_state[f"last_report_{report_type}"] = {
+            "id": item_id, "code": manage_code,
+            "title": f"{report_type.title()} item reported!",
+            "item": item, "embedding": analysis["embedding"]}
+        st.session_state[f"form_ver_{report_type}"] = _ver + 1
+        queue_toast(f"✅ {report_type.title()} item reported! "
+                    f"Report #{item_id} saved.")
+        st.rerun()
+    _last = st.session_state.get(f"last_report_{report_type}")
+    if _last:
+        st.markdown("### Closest matches for your report")
+        show_matches(_last["item"], _last["embedding"], conn,
+                     "found" if lost else "lost")
 
 
 def page_match(conn) -> None:
@@ -1442,7 +1480,7 @@ def page_admin(conn) -> None:
                "Bags & Accessories, Documents & Cards, Other. The CNN "
                "auto-recognises its 10 trained categories; admin-added "
                "categories are selected manually and still match by photo.")
-    with st.form("add_category"):
+    with st.form("add_category", clear_on_submit=True):
         c1, c2 = st.columns([1.4, 1])
         new_name = c1.text_input("New category name",
                                  placeholder="e.g. ID Card, Charger, Jacket")
@@ -1464,7 +1502,7 @@ def page_admin(conn) -> None:
                 f"{cat['group_name']} — {cat['name']}"
                 + ("" if cat["active"] else "  (disabled)")
                 + f"  ·  {counts.get(cat['slug'], {}).get('total', 0)} reports"):
-            with st.form(f"edit_cat_{cat['slug']}"):
+            with st.form(f"edit_cat_{cat['slug']}", clear_on_submit=True):
                 e1, e2, e3 = st.columns([1.4, 1, 0.7])
                 name = e1.text_input("Name", value=cat["name"])
                 group = e2.selectbox(
@@ -1484,7 +1522,7 @@ def page_admin(conn) -> None:
                 unsafe_allow_html=True)
     st.caption("Places users can pick in the report form. Users can also "
                "choose Other and write their own place, which is added here.")
-    with st.form("add_location"):
+    with st.form("add_location", clear_on_submit=True):
         l1, l2 = st.columns([2, 1])
         new_location = l1.text_input(
             "New location", placeholder="e.g. Cafe, Parking, Library")
@@ -1501,7 +1539,7 @@ def page_admin(conn) -> None:
     active_names = set(cached_locations())
     for loc in ensure:
         with st.expander(loc + ("" if loc in active_names else "  (disabled)")):
-            with st.form(f"edit_loc_{dbmod.slugify(loc)}"):
+            with st.form(f"edit_loc_{dbmod.slugify(loc)}", clear_on_submit=True):
                 e1, e2 = st.columns([2, 0.7])
                 renamed = e1.text_input("Name", value=loc)
                 loc_active = e2.checkbox("Active", value=loc in active_names)
@@ -1602,6 +1640,9 @@ def sidebar(conn) -> str:
 
 def main() -> None:
     conn = get_conn()
+    _toast = st.session_state.pop("pending_toast", None)
+    if _toast:
+        st.toast(_toast)
     if not st.session_state.get("entered"):
         page_welcome(conn)
         return
