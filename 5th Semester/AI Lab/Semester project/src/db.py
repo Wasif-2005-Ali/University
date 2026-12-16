@@ -456,40 +456,29 @@ def stats(conn) -> dict:
 
 
 # ---------------------------------------------------------------- categories
-CATEGORY_GROUPS = [
-    "Electronics & Gadgets", "Stationery", "Clothing",
-    "Bags & Accessories", "Documents & Cards", "Other",
-]
+CATEGORY_GROUPS = ["Categories", "Other"]
 
-# (slug, display name, group, cnn_class or None)
+# (slug, display name, group, cnn_class or None) - Wasif's final list:
+# headphone includes earbuds/handsfree; cloth_item is any clothing item.
 DEFAULT_CATEGORIES = [
-    ("mobile_phone", "Mobile Phone", "Electronics & Gadgets", "mobile_phone"),
-    ("laptop", "Laptop", "Electronics & Gadgets", "laptop"),
-    ("headphones", "Headphones", "Electronics & Gadgets", "headphones"),
-    ("charger", "Charger / Cable", "Electronics & Gadgets", None),
-    ("earbuds", "Earbuds", "Electronics & Gadgets", None),
-    ("smart_watch", "Smart Watch", "Electronics & Gadgets", None),
-    ("calculator", "Calculator", "Electronics & Gadgets", None),
-    ("book", "Book", "Stationery", "book"),
-    ("notebook", "Notebook / Register", "Stationery", None),
-    ("geometry_box", "Geometry Box", "Stationery", None),
-    ("pen_pencil", "Pen / Pencil", "Stationery", None),
-    ("jacket", "Jacket", "Clothing", None),
-    ("hoodie", "Hoodie / Sweater", "Clothing", None),
-    ("cap", "Cap", "Clothing", None),
-    ("scarf_shawl", "Scarf / Shawl", "Clothing", None),
-    ("shoes", "Shoes", "Clothing", None),
-    ("backpack", "Backpack", "Bags & Accessories", "backpack"),
-    ("handbag", "Handbag", "Bags & Accessories", "handbag"),
-    ("wallet", "Wallet", "Bags & Accessories", "wallet"),
-    ("umbrella", "Umbrella", "Bags & Accessories", "umbrella"),
-    ("keys", "Keys", "Bags & Accessories", "keys"),
-    ("glasses", "Glasses / Sunglasses", "Bags & Accessories", None),
-    ("bottle", "Bottle", "Bags & Accessories", "bottle"),
-    ("id_card", "ID Card", "Documents & Cards", None),
-    ("documents", "Documents / File", "Documents & Cards", None),
-    ("bank_card", "Bank Card", "Documents & Cards", None),
+    ("bag", "Bag", "Categories", "bag"),
+    ("laptop", "Laptop", "Categories", "laptop"),
+    ("mobile_phone", "Mobile Phone", "Categories", "mobile_phone"),
+    ("wallet", "Wallet", "Categories", "wallet"),
+    ("watch", "Watch", "Categories", "watch"),
+    ("cloth_item", "Cloth Item", "Categories", "cloth_item"),
+    ("book", "Book", "Categories", "book"),
+    ("bottle", "Bottle", "Categories", "bottle"),
+    ("card", "Card", "Categories", "card"),
+    ("keys", "Keys", "Categories", "keys"),
+    ("headphone", "Headphone / Earbuds / Handsfree", "Categories", "headphone"),
     ("other", "Other (write your own)", "Other", None),
+]
+REMOVED_CATEGORY_SLUGS = [
+    "headphones", "charger", "earbuds", "smart_watch", "calculator",
+    "notebook", "geometry_box", "pen_pencil", "jacket", "hoodie", "cap",
+    "scarf_shawl", "shoes", "backpack", "handbag", "umbrella", "glasses",
+    "id_card", "documents", "bank_card",
 ]
 
 CATEGORY_SCHEMA = """
@@ -506,10 +495,16 @@ CREATE TABLE IF NOT EXISTS categories (
 
 def ensure_categories(conn) -> None:
     conn.executescript(CATEGORY_SCHEMA)
+    for slug in REMOVED_CATEGORY_SLUGS:
+        conn.execute("UPDATE categories SET active=0 WHERE slug=?", (slug,))
     for i, (slug, name, group, cnn_class) in enumerate(DEFAULT_CATEGORIES):
         conn.execute(
             "INSERT OR IGNORE INTO categories (slug, name, group_name, cnn_class, sort_order)"
             " VALUES (?,?,?,?,?)", (slug, name, group, cnn_class, i))
+        conn.execute(
+            "UPDATE categories SET name=?, group_name=?, cnn_class=?, "
+            "sort_order=?, active=1 WHERE slug=?",
+            (name, group, cnn_class, i, slug))
     conn.commit()
 
 

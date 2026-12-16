@@ -26,8 +26,8 @@ import numpy as np
 
 IMG_SIZE = 80
 CLASSES = [
-    "backpack", "book", "bottle", "handbag", "headphones",
-    "keys", "laptop", "mobile_phone", "umbrella", "wallet",
+    "bag", "book", "bottle", "card", "cloth_item", "headphone",
+    "keys", "laptop", "mobile_phone", "wallet", "watch",
 ]
 
 

@@ -75,6 +75,7 @@ def main() -> None:
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--init", default="")
     args = parser.parse_args()
 
     data, out = Path(args.data), Path(args.out)
@@ -92,14 +93,18 @@ def main() -> None:
     sample_weight = class_weight[y_train]
     sample_weight /= sample_weight.mean()
 
-    model = LostFoundCNN(seed=args.seed)
+    if args.init:
+        model, _ = LostFoundCNN.load(args.init)
+        print(f"resumed from {args.init}")
+    else:
+        model = LostFoundCNN(seed=args.seed)
     print(f"parameters: {model.count_params():,}")
     optimiser = Adam(model, lr=args.lr, weight_decay=1e-4)
 
     history, best_val, best_state, patience = [], -1.0, None, 0
     started = time.time()
     for epoch in range(1, args.epochs + 1):
-        if epoch in (30, 45):  # step decay
+        if epoch in (20, 32):  # step decay
             optimiser.lr *= 0.4
             print(f"  learning rate -> {optimiser.lr:.2e}")
         order = rng.permutation(len(x_train))
@@ -130,6 +135,7 @@ def main() -> None:
               f"({time.time() - started:.0f}s)")
         if val_acc > best_val:
             best_val, patience = val_acc, 0
+            model.save(out / "lost_found_cnn.npz")  # checkpoint best-so-far
             best_state = [(
                 l.W.copy(), l.b.copy(),
                 l.running_mean.copy() if hasattr(l, "running_mean") else None,
