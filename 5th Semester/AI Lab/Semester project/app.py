@@ -328,6 +328,42 @@ div[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);
 ::-webkit-scrollbar-track{background:transparent;}
 
 
+
+/* ---------- welcome v3: full-screen split landing ---------- */
+.wl-brand{display:flex;align-items:center;gap:.85rem;margin-bottom:2.6rem;}
+.wl-brand .mark{width:52px;height:52px;border-radius:16px;flex:0 0 52px;
+  background:linear-gradient(135deg,#2dd4bf,#0ea5b7);display:flex;align-items:center;
+  justify-content:center;font-size:1.45rem;box-shadow:0 16px 32px -12px rgba(45,212,191,.75);}
+.wl-brand .name{color:#fff;font-size:1.08rem;font-weight:800;line-height:1.2;}
+.wl-brand .sub{color:#9fc9d4;font-size:.83rem;margin-top:.15rem;}
+.wl-eyebrow{display:inline-block;color:#5eead4;border:1px solid rgba(94,234,212,.4);
+  background:rgba(45,212,191,.1);border-radius:999px;padding:.34rem .85rem;
+  font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;}
+.wl-h1{color:#fff;font-size:4.1rem;line-height:1.04;letter-spacing:-.04em;
+  font-weight:850;margin:1.15rem 0 1rem;}
+.wl-h1 .accent{color:#2dd4bf;}
+.wl-p{color:#c9e2ea;font-size:1.08rem;line-height:1.75;max-width:560px;margin:0;}
+.wl-feats{margin:1.7rem 0 0;display:grid;gap:.8rem;}
+.wl-feat{display:flex;gap:.8rem;align-items:flex-start;color:#e6f4f7;font-size:.98rem;line-height:1.55;}
+.wl-feat .tick{width:26px;height:26px;border-radius:50%;flex:0 0 26px;
+  background:rgba(45,212,191,.16);border:1px solid rgba(94,234,212,.45);
+  color:#5eead4;display:flex;align-items:center;justify-content:center;
+  font-size:.8rem;font-weight:900;margin-top:.05rem;}
+.wl-feat b{color:#fff;}
+.wl-stats{display:flex;gap:2.2rem;margin-top:2.3rem;padding-top:1.5rem;
+  border-top:1px solid rgba(255,255,255,.14);flex-wrap:wrap;}
+.wl-stat .n{color:#fff;font-size:1.9rem;font-weight:850;line-height:1;letter-spacing:-.02em;}
+.wl-stat .t{color:#9fc9d4;font-size:.74rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.09em;margin-top:.4rem;}
+.wl-foot{color:#7fa8b8;font-size:.82rem;line-height:1.7;margin-top:2rem;}
+.wl-panel-head h2{font-size:1.65rem;letter-spacing:-.025em;margin:.1rem 0 .35rem;}
+.wl-panel-head p{color:var(--muted);line-height:1.65;margin:0 0 1.2rem;font-size:.96rem;}
+.wl-divider{display:flex;align-items:center;gap:.9rem;color:#93a7b8;font-size:.78rem;
+  font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin:1.35rem 0 1rem;}
+.wl-divider::before,.wl-divider::after{content:"";flex:1;height:1px;background:var(--line);}
+.wl-admin-note{color:var(--muted);font-size:.87rem;line-height:1.6;margin:.2rem 0 .8rem;}
+@media (max-width:900px){.wl-h1{font-size:2.7rem;}.wl-brand{margin-bottom:1.6rem;}}
+
 /* ---------- clean UI v3 ---------- */
 section[data-testid="stSidebar"]{min-width:272px;max-width:272px;}
 .hero{padding:2.25rem 2.6rem 2.05rem;border-radius:24px;}
@@ -1220,59 +1256,81 @@ def page_model() -> None:
 
 # ------------------------------------------------------------------ welcome / admin
 def page_welcome(conn) -> None:
-    """First screen: continue as guest, or log in as admin."""
+    """Full-screen split landing: story on the left, entry panel right."""
     st.markdown(
-        "<style>section[data-testid='stSidebar']{display:none!important;}"
-        ".block-container{max-width:1120px;}</style>",
-        unsafe_allow_html=True)
+        "<style>"
+        "section[data-testid='stSidebar']{display:none!important;}"
+        ".stApp{background:"
+        "radial-gradient(1000px 560px at 88% -10%,rgba(45,212,191,.34),transparent 60%),"
+        "radial-gradient(820px 520px at -12% 108%,rgba(14,165,183,.30),transparent 60%),"
+        "linear-gradient(124deg,#04222f 0%,#07384d 46%,#0b5e57 108%)!important;"
+        "background-attachment:fixed!important;}"
+        ".block-container{max-width:1280px!important;min-height:100vh;"
+        "display:flex;flex-direction:column;justify-content:center;"
+        "padding:2.4rem 3rem!important;}"
+        ".st-key-wl_panel{background:#ffffff!important;"
+        "border:none!important;border-radius:26px!important;"
+        "padding:1.5rem 1.7rem!important;"
+        "box-shadow:0 36px 70px -30px rgba(0,0,0,.65)!important;}"
+        ".st-key-wl_panel label p{color:#0f2233!important;}"
+        "@media (max-width:900px){.block-container{padding:1.6rem 1.2rem!important;"
+        "justify-content:flex-start;}}"
+        "</style>", unsafe_allow_html=True)
     stats = cached_stats()
-    st.markdown(
-        "<div class='welcome-wrap'><div class='welcome-hero'>"
-        "<div class='welcome-logo'><div class='mark'>🔎</div><div>"
-        "<div class='name'>Lost &amp; Found AI</div>"
-        "<div class='sub'>Air University · Kamra Campus</div></div></div>"
-        "<h1>Lost something?<br/>Let <span class='accent'>AI</span> find "
-        "its way back.</h1>"
-        "<p>Report a lost or found item with a photograph. A convolutional "
-        "neural network recognises it, K-nearest-neighbour matching ranks "
-        "the closest reports, and a private identifying detail keeps the "
-        "handover safe — so items return to their real owners.</p>"
-        "<div class='hero-chips'>"
-        "<span class='hero-chip'>🧠 CNN image recognition</span>"
-        "<span class='hero-chip'>🎯 Explainable match scores</span>"
-        "<span class='hero-chip'>🔐 Privacy-safe handover</span></div>"
-        "<div class='welcome-stats'>"
-        f"<div class='welcome-stat'><div class='n'>{stats['open_lost']}</div>"
-        "<div class='t'>Open lost</div></div>"
-        f"<div class='welcome-stat'><div class='n'>{stats['open_found']}</div>"
-        "<div class='t'>Open found</div></div>"
-        f"<div class='welcome-stat'><div class='n'>{stats['resolved']}</div>"
-        "<div class='t'>Reunited</div></div>"
-        "<div class='welcome-stat'><div class='n'>10</div>"
-        "<div class='t'>AI categories</div></div>"
-        "</div></div></div>", unsafe_allow_html=True)
-
-    left, right = st.columns(2, gap="large")
-    with left, st.container(border=True):
+    left, right = st.columns([1.35, 1], gap="large",
+                             vertical_alignment="center")
+    with left:
         st.markdown(
-            "<div class='welcome-card guest'><div class='icon'>👋</div>"
-            "<h3>Continue as Guest</h3>"
-            "<p>No sign-in needed. Report a lost or found item, search "
-            "matches by photograph, and browse the board. This is the "
-            "normal way students use the system.</p></div>",
+            "<div class='wl-brand'><div class='mark'>🔎</div><div>"
+            "<div class='name'>Lost &amp; Found AI</div>"
+            "<div class='sub'>Air University · Kamra Campus</div></div></div>"
+            "<span class='wl-eyebrow'>AI-powered campus lost &amp; found</span>"
+            "<div class='wl-h1'>Lost something?<br/>Let "
+            "<span class='accent'>AI</span> find its way back.</div>"
+            "<p class='wl-p'>Report a lost or found item with a photograph. "
+            "Our neural network recognises it and ranks the closest reports, "
+            "so belongings return to their real owners — safely.</p>"
+            "<div class='wl-feats'>"
+            "<div class='wl-feat'><div class='tick'>✓</div><div>"
+            "<b>CNN image recognition</b> — the item category is identified "
+            "from its photo instantly.</div></div>"
+            "<div class='wl-feat'><div class='tick'>✓</div><div>"
+            "<b>Explainable AI matching</b> — every match score shows "
+            "exactly why it matched.</div></div>"
+            "<div class='wl-feat'><div class='tick'>✓</div><div>"
+            "<b>Privacy-safe handover</b> — a private identifying detail "
+            "(nishani) protects the real owner.</div></div>"
+            "</div>"
+            "<div class='wl-stats'>"
+            f"<div class='wl-stat'><div class='n'>{stats['open_lost']}</div>"
+            "<div class='t'>Open lost</div></div>"
+            f"<div class='wl-stat'><div class='n'>{stats['open_found']}</div>"
+            "<div class='t'>Open found</div></div>"
+            f"<div class='wl-stat'><div class='n'>{stats['resolved']}</div>"
+            "<div class='t'>Reunited</div></div>"
+            "<div class='wl-stat'><div class='n'>10</div>"
+            "<div class='t'>AI categories</div></div>"
+            "</div>"
+            "<p class='wl-foot'>Artificial Intelligence CCA Project · "
+            "Wasif Ali (245187) · Haseeb Shah (245391) · BSCS-F24B · "
+            "Instructor: Mustajab Hussain</p>",
+            unsafe_allow_html=True)
+    with right, st.container(border=True, key="wl_panel"):
+        st.markdown(
+            "<div class='wl-panel-head'><h2>Welcome</h2>"
+            "<p>How would you like to continue? Students do not need an "
+            "account — just continue as guest.</p></div>",
             unsafe_allow_html=True)
         if st.button("Continue as Guest →", type="primary", width="stretch"):
             st.session_state["entered"] = True
             st.session_state["is_admin"] = False
             st.session_state["page"] = "Home"
             st.rerun()
-    with right, st.container(border=True):
+        st.markdown("<div class='wl-divider'>Admin only</div>",
+                    unsafe_allow_html=True)
         st.markdown(
-            "<div class='welcome-card admin'><div class='icon'>🛡️</div>"
-            "<h3>Login as Admin</h3>"
-            "<p>For the campus lost &amp; found office only. Manage "
-            "categories and locations, review claims and every report, "
-            "and remove fake listings.</p></div>",
+            "<p class='wl-admin-note'>🛡️ Campus lost &amp; found office: "
+            "manage categories, locations, claims and every report.</p>",
             unsafe_allow_html=True)
         with st.form("admin_login"):
             password = st.text_input("Admin password", type="password",
@@ -1288,11 +1346,6 @@ def page_welcome(conn) -> None:
             else:
                 st.error("Wrong admin password. Students should use "
                          "“Continue as Guest” — no password needed there.")
-    st.markdown(
-        "<p class='welcome-foot'>Artificial Intelligence CCA Project · "
-        "Wasif Ali (245187) · Haseeb Shah (245391) · BSCS-F24B<br/>"
-        "Instructor: Mustajab Hussain · Air University, Kamra Campus</p>",
-        unsafe_allow_html=True)
 
 
 def page_admin(conn) -> None:
