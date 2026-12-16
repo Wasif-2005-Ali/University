@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -89,6 +90,7 @@ class _PGConnection:
     def __init__(self, url: str):
         import psycopg  # installed via requirements.txt in deployment
         self._conn = psycopg.connect(url, connect_timeout=15)
+        self._lock = threading.RLock()
 
     @staticmethod
     def _translate(sql: str) -> str:
@@ -108,24 +110,28 @@ class _PGConnection:
         sql = self._translate(sql)
         if sql.strip().upper().startswith("INSERT INTO ITEMS"):
             sql += " RETURNING id"
-        cur = self._conn.cursor()
-        cur.execute(sql, params)
-        return _PGCursor(cur)
+        with self._lock:
+            cur = self._conn.cursor()
+            cur.execute(sql, params)
+            return _PGCursor(cur)
 
     def executemany(self, sql, seq):
-        cur = self._conn.cursor()
-        cur.executemany(self._translate(sql), list(seq))
-        return _PGCursor(cur)
+        with self._lock:
+            cur = self._conn.cursor()
+            cur.executemany(self._translate(sql), list(seq))
+            return _PGCursor(cur)
 
     def executescript(self, script):
-        cur = self._conn.cursor()
-        for statement in script.split(";"):
-            if statement.strip():
-                cur.execute(self._translate(statement))
-        return _PGCursor(cur)
+        with self._lock:
+            cur = self._conn.cursor()
+            for statement in script.split(";"):
+                if statement.strip():
+                    cur.execute(self._translate(statement))
+            return _PGCursor(cur)
 
     def commit(self):
-        self._conn.commit()
+        with self._lock:
+            self._conn.commit()
 
 
 def connect(db_path: str | Path = "", database_url: str | None = None):
