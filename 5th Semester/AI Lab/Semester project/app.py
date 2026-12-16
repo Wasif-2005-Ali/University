@@ -329,6 +329,26 @@ div[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);
 
 
 
+
+/* sidebar tagline/menu polish */
+.brand-sub{font-size:.82rem;line-height:1.45;}
+.brand-name{white-space:nowrap;}
+.nav-label{margin:1.15rem .35rem .55rem;}
+section[data-testid="stSidebar"] .stButton button{font-size:.95rem;}
+
+
+/* sticky sidebar header/footer, middle scrolls behind */
+div[data-testid='stLayoutWrapper']:has(>.st-key-side_brand),.st-key-side_brand{position:sticky;top:-1.6rem;z-index:20;
+  background:#0a3247;
+  padding:1.55rem 0 .9rem;margin:-1.6rem 0 .2rem;
+  border-bottom:1px solid rgba(255,255,255,.13);
+  box-shadow:0 18px 24px -18px rgba(0,0,0,.65);}
+div[data-testid='stLayoutWrapper']:has(>.st-key-side_live),.st-key-side_live{position:sticky;bottom:-1.6rem;z-index:20;
+  background:#0d4a43;
+  padding:.9rem 0 1.55rem;margin:.4rem 0 -1.6rem;
+  border-top:1px solid rgba(255,255,255,.13);
+  box-shadow:0 -18px 24px -18px rgba(0,0,0,.65);}
+
 /* ---------- welcome v3: full-screen split landing ---------- */
 .wl-brand{display:flex;align-items:center;gap:.85rem;margin-bottom:2.6rem;}
 .wl-brand .mark{width:52px;height:52px;border-radius:16px;flex:0 0 52px;
@@ -339,7 +359,7 @@ div[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);
 .wl-eyebrow{display:inline-block;color:#5eead4;border:1px solid rgba(94,234,212,.4);
   background:rgba(45,212,191,.1);border-radius:999px;padding:.34rem .85rem;
   font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;}
-.wl-h1{color:#fff;font-size:clamp(2.6rem,4.6vw,5.2rem);line-height:1.04;letter-spacing:-.04em;
+.wl-h1{color:#fff;font-size:clamp(2.5rem,4.2vw,4.6rem);line-height:1.04;letter-spacing:-.04em;
   font-weight:850;margin:1.15rem 0 1rem;}
 .wl-h1 .accent{color:#2dd4bf;}
 .wl-p{color:#c9e2ea;font-size:clamp(1rem,1.15vw,1.22rem);line-height:1.75;max-width:640px;margin:0;}
@@ -1271,9 +1291,9 @@ def page_welcome(conn) -> None:
         "linear-gradient(124deg,#04222f 0%,#07384d 46%,#0b5e57 108%)!important;"
         "background-attachment:fixed!important;}"
         ".block-container{max-width:none!important;width:100%!important;"
-        "min-height:100vh;display:flex;flex-direction:column;"
-        "justify-content:center;"
-        "padding:clamp(1.4rem,4vh,3rem) clamp(1.4rem,5vw,6rem)!important;}"
+        "min-height:100vh;"
+        "padding:clamp(2rem,6vh,4.5rem) clamp(1.4rem,5vw,6rem) "
+        "clamp(2rem,5vh,3.5rem)!important;}"
         ".st-key-wl_panel{background:#ffffff!important;max-width:580px;"
         "margin-left:auto;width:100%;"
         "border:none!important;border-radius:26px!important;"
@@ -1499,7 +1519,8 @@ def page_admin(conn) -> None:
 def sidebar(conn) -> str:
     stats = cached_stats()
     with st.sidebar:
-        st.markdown(
+        with st.container(key="side_brand"):
+            st.markdown(
             "<div class='brand'><div class='brand-mark'>"
             "<svg width='26' height='26' viewBox='0 0 24 24' fill='none' "
             "stroke='white' stroke-width='2.4' stroke-linecap='round'>"
@@ -1526,19 +1547,22 @@ def sidebar(conn) -> str:
             st.session_state["page"] = "Home"
             st.rerun()
         st.markdown(
-            f"<div class='side-card'><b>Live board</b>"
-            f"<div class='side-stats'>"
-            f"<div class='side-stat'><div class='n'>{stats['open_lost']}</div>"
-            f"<div class='t'>Lost</div></div>"
-            f"<div class='side-stat'><div class='n'>{stats['open_found']}</div>"
-            f"<div class='t'>Found</div></div>"
-            f"<div class='side-stat'><div class='n'>{stats['resolved']}</div>"
-            f"<div class='t'>Reunited</div></div></div></div>"
-            f"<div class='side-card'><b>Artificial Intelligence CCA Project</b><br/>"
-            f"<span class='dim'>Wasif Ali (245187) · Haseeb Shah (245391)<br/>"
-            f"Instructor: Mustajab Hussain<br/>"
-            f"Air University, Kamra Campus · BSCS-F24B</span></div>",
+            "<div class='side-card'><b>Artificial Intelligence CCA Project</b><br/>"
+            "<span class='dim'>Wasif Ali (245187) · Haseeb Shah (245391)<br/>"
+            "Instructor: Mustajab Hussain<br/>"
+            "Air University, Kamra Campus · BSCS-F24B</span></div>",
             unsafe_allow_html=True)
+        with st.container(key="side_live"):
+            st.markdown(
+                f"<div class='side-card'><b>Live board</b>"
+                f"<div class='side-stats'>"
+                f"<div class='side-stat'><div class='n'>{stats['open_lost']}</div>"
+                f"<div class='t'>Lost</div></div>"
+                f"<div class='side-stat'><div class='n'>{stats['open_found']}</div>"
+                f"<div class='t'>Found</div></div>"
+                f"<div class='side-stat'><div class='n'>{stats['resolved']}</div>"
+                f"<div class='t'>Reunited</div></div></div></div>",
+                unsafe_allow_html=True)
     return st.session_state.get("page", "Home")
 
 
