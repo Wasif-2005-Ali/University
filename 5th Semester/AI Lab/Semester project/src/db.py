@@ -12,6 +12,7 @@ safeguard for sensitive items such as wallets and ID cards.
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import os
@@ -40,6 +41,9 @@ CREATE TABLE IF NOT EXISTS items (
     contact_info TEXT DEFAULT '',
     verification_question TEXT DEFAULT '',
     verification_answer_hash TEXT DEFAULT '',
+    verification_answer TEXT DEFAULT '',
+    private_mark TEXT DEFAULT '',
+    manage_code_hash TEXT DEFAULT '',
     status TEXT DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
     is_sample INTEGER DEFAULT 0,
     created_at TEXT DEFAULT (date('now'))
@@ -48,6 +52,7 @@ CREATE TABLE IF NOT EXISTS claims (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     item_id INTEGER NOT NULL REFERENCES items(id),
     claimant_name TEXT DEFAULT '',
+    claimant_contact TEXT DEFAULT '',
     message TEXT DEFAULT '',
     verified INTEGER DEFAULT 0,
     created_at TEXT DEFAULT (date('now'))
@@ -132,16 +137,24 @@ def connect(db_path: str | Path = "", database_url: str | None = None):
         # (CREATE TABLE IF NOT EXISTS can race on a brand-new database).
         conn.execute("SELECT pg_advisory_xact_lock(245187)")
         conn.executescript(SCHEMA)
-        conn.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS image_data TEXT DEFAULT ''")
+        for col in ("image_data", "verification_answer", "private_mark",
+                    "manage_code_hash"):
+            conn.execute(f"ALTER TABLE items ADD COLUMN IF NOT EXISTS {col} TEXT DEFAULT ''")
+        conn.execute("ALTER TABLE claims ADD COLUMN IF NOT EXISTS claimant_contact TEXT DEFAULT ''")
         conn.commit()
         return conn
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     cols = [row[1] for row in conn.execute("PRAGMA table_info(items)")]
-    if "image_data" not in cols:
-        conn.execute("ALTER TABLE items ADD COLUMN image_data TEXT DEFAULT ''")
-        conn.commit()
+    for col in ("image_data", "verification_answer", "private_mark",
+                "manage_code_hash"):
+        if col not in cols:
+            conn.execute(f"ALTER TABLE items ADD COLUMN {col} TEXT DEFAULT ''")
+    claim_cols = [row[1] for row in conn.execute("PRAGMA table_info(claims)")]
+    if "claimant_contact" not in claim_cols:
+        conn.execute("ALTER TABLE claims ADD COLUMN claimant_contact TEXT DEFAULT ''")
+    conn.commit()
     return conn
 
 
@@ -155,11 +168,13 @@ def add_item(conn, item: dict,
         """INSERT INTO items (report_type, title, category, predicted_category,
                prediction_confidence, description, location, item_date, image_path,
                image_data, embedding, contact_name, contact_info, verification_question,
-               verification_answer_hash, is_sample)
+               verification_answer_hash, verification_answer, private_mark,
+               manage_code_hash, is_sample)
            VALUES (:report_type, :title, :category, :predicted_category,
                :prediction_confidence, :description, :location, :item_date,
                :image_path, :image_data, :embedding, :contact_name, :contact_info,
-               :verification_question, :verification_answer_hash, :is_sample)""",
+               :verification_question, :verification_answer_hash,
+               :verification_answer, :private_mark, :manage_code_hash, :is_sample)""",
         {
             "report_type": item["report_type"],
             "title": item["title"],
@@ -178,6 +193,13 @@ def add_item(conn, item: dict,
             "verification_question": item.get("verification_question", ""),
             "verification_answer_hash": _hash_answer(item["verification_answer"])
             if item.get("verification_answer") else "",
+            # Kept private in the database (never shown publicly) so the
+            # claim check can accept close answers like "dark black" for
+            # "black" instead of demanding an exact match.
+            "verification_answer": item.get("verification_answer", ""),
+            "private_mark": item.get("private_mark", ""),
+            "manage_code_hash": _hash_answer(item["manage_code"])
+            if item.get("manage_code") else "",
             "is_sample": int(item.get("is_sample", 0)),
         },
     )
@@ -218,19 +240,80 @@ def embeddings_of(items: list[dict]) -> np.ndarray:
     return np.array(vectors, dtype=np.float32) if vectors else np.zeros((0, 128), np.float32)
 
 
+_SYNONYMS = {
+    "kala": "black", "kaala": "black", "safaid": "white", "safed": "white",
+    "laal": "red", "lal": "red", "neela": "blue", "nila": "blue",
+    "hara": "green", "peela": "yellow", "pila": "yellow",
+    "bhoora": "brown", "bhura": "brown", "gulabi": "pink",
+    "narangi": "orange", "jamni": "purple", "sunehra": "golden",
+    "chandi": "silver", "grey": "gray", "colour": "color",
+}
+_FILLER = {"dark", "light", "the", "a", "an", "is", "it", "hai", "tha",
+           "color", "colour", "rang", "wala", "wali"}
+
+
+def _normalise_answer(text: str) -> list[str]:
+    words = re.findall(r"[a-z0-9]+", (text or "").lower())
+    return [_SYNONYMS.get(w, w) for w in words if w not in _FILLER]
+
+
+def answer_matches(expected: str, given: str) -> bool:
+    """Friendly check: 'dark black' passes for 'black', small spelling
+    differences pass, Urdu colour words pass. Exact match not required."""
+    exp, got = _normalise_answer(expected), _normalise_answer(given)
+    if not exp or not got:
+        return False
+    if set(exp) <= set(got) or set(got) <= set(exp):
+        return True
+    ratio = difflib.SequenceMatcher(None, " ".join(exp), " ".join(got)).ratio()
+    if ratio >= 0.72:
+        return True
+    return any(difflib.SequenceMatcher(None, e, g).ratio() >= 0.8
+               for e in exp for g in got)
+
+
+def record_claim(conn, item_id: int, claimant_name: str = "",
+                 claimant_contact: str = "", message: str = "",
+                 verified: bool = False) -> None:
+    conn.execute(
+        "INSERT INTO claims (item_id, claimant_name, claimant_contact,"
+        " message, verified) VALUES (?,?,?,?,?)",
+        (item_id, claimant_name, claimant_contact, message, int(verified)))
+    conn.commit()
+
+
 def verify_claim(conn, item_id: int, answer: str,
-                 claimant_name: str = "", message: str = "") -> bool:
+                 claimant_name: str = "", message: str = "",
+                 claimant_contact: str = "") -> bool:
     item = get_item(conn, item_id)
     if not item:
         return False
-    expected = item.get("verification_answer_hash") or ""
-    verified = bool(expected) and _hash_answer(answer) == expected
-    conn.execute(
-        "INSERT INTO claims (item_id, claimant_name, message, verified) VALUES (?,?,?,?)",
-        (item_id, claimant_name, message, int(verified)),
-    )
-    conn.commit()
+    expected = item.get("verification_answer") or ""
+    if expected:
+        verified = answer_matches(expected, answer)
+    elif item.get("verification_answer_hash"):
+        verified = _hash_answer(answer) == item["verification_answer_hash"]
+    else:
+        verified = True  # no question set: direct contact after claim details
+    record_claim(conn, item_id, claimant_name, claimant_contact, message,
+                 verified)
     return verified
+
+
+def list_claims(conn, limit: int = 50) -> list[dict]:
+    rows = conn.execute(
+        """SELECT claims.*, items.title AS item_title,
+                  items.report_type AS item_type
+           FROM claims JOIN items ON items.id = claims.item_id
+           ORDER BY claims.id DESC LIMIT ?""", (limit,))
+    return [dict(row) for row in rows]
+
+
+def manage_code_ok(conn, item_id: int, code: str) -> bool:
+    item = get_item(conn, item_id)
+    if not item or not item.get("manage_code_hash"):
+        return False
+    return _hash_answer(code) == item["manage_code_hash"]
 
 
 def mark_resolved(conn, item_id: int) -> None:
