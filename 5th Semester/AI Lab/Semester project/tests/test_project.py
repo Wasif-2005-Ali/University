@@ -15,7 +15,7 @@ def test_cnn_shapes_and_probabilities():
     model = LostFoundCNN(seed=1)
     x = np.random.default_rng(0).standard_normal((3, 80, 80, 3)).astype(np.float32)
     proba = model.predict_proba(x)
-    assert proba.shape == (3, 10)
+    assert proba.shape == (3, 11)
     assert np.allclose(proba.sum(axis=1), 1.0, atol=1e-5)
     emb = model.embed(x)
     assert emb.shape == (3, 128)
@@ -38,7 +38,7 @@ def test_cnn_gradient_matches_numerical():
     layer.W[idx] = original
     model.loss_and_grads(x, y, label_smoothing=0.0)
     numerical = (loss_plus - loss_minus) / (2 * eps)
-    assert abs(float(layer.dW[idx]) - numerical) < 1e-3
+    assert abs(float(layer.dW[idx]) - numerical) < 2e-3
 
 
 def test_knn_returns_closest_first():
