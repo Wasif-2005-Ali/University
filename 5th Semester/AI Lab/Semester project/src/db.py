@@ -88,9 +88,38 @@ class _PGConnection:
     """Translates the SQLite-flavoured SQL used below to PostgreSQL."""
 
     def __init__(self, url: str):
-        import psycopg  # installed via requirements.txt in deployment
-        self._conn = psycopg.connect(url, connect_timeout=15)
+        self._url = url
         self._lock = threading.RLock()
+        self._conn = self._open()
+
+    def _open(self):
+        import psycopg  # installed via requirements.txt in deployment
+        return psycopg.connect(self._url, connect_timeout=15)
+
+    def _run(self, work):
+        """Run work(cursor); if the cloud database closed the idle
+        connection, reconnect once and retry instead of erroring."""
+        import psycopg
+        with self._lock:
+            for attempt in (1, 2):
+                try:
+                    if self._conn.closed:
+                        self._conn = self._open()
+                    return work(self._conn.cursor())
+                except (psycopg.OperationalError, psycopg.InterfaceError):
+                    try:
+                        self._conn.close()
+                    except Exception:
+                        pass
+                    if attempt == 2:
+                        raise
+                    self._conn = self._open()
+                except Exception:
+                    try:
+                        self._conn.rollback()
+                    except Exception:
+                        pass
+                    raise
 
     @staticmethod
     def _translate(sql: str) -> str:
@@ -110,28 +139,31 @@ class _PGConnection:
         sql = self._translate(sql)
         if sql.strip().upper().startswith("INSERT INTO ITEMS"):
             sql += " RETURNING id"
-        with self._lock:
-            cur = self._conn.cursor()
-            cur.execute(sql, params)
-            return _PGCursor(cur)
+        return self._run(lambda cur: (cur.execute(sql, params),
+                                      _PGCursor(cur))[1])
 
     def executemany(self, sql, seq):
-        with self._lock:
-            cur = self._conn.cursor()
-            cur.executemany(self._translate(sql), list(seq))
-            return _PGCursor(cur)
+        rows = list(seq)
+        return self._run(lambda cur: (cur.executemany(
+            self._translate(sql), rows), _PGCursor(cur))[1])
 
     def executescript(self, script):
-        with self._lock:
-            cur = self._conn.cursor()
-            for statement in script.split(";"):
-                if statement.strip():
-                    cur.execute(self._translate(statement))
+        statements = [s for s in script.split(";") if s.strip()]
+
+        def work(cur):
+            for statement in statements:
+                cur.execute(self._translate(statement))
             return _PGCursor(cur)
+        return self._run(work)
 
     def commit(self):
+        import psycopg
         with self._lock:
-            self._conn.commit()
+            try:
+                if not self._conn.closed:
+                    self._conn.commit()
+            except (psycopg.OperationalError, psycopg.InterfaceError):
+                self._conn = self._open()
 
 
 def connect(db_path: str | Path = "", database_url: str | None = None):
