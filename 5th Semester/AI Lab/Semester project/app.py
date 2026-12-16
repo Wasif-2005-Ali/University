@@ -102,7 +102,7 @@ section[data-testid="stSidebar"]{background:linear-gradient(180deg,#0a3247,#0b3b
   border-right:none;min-width:290px;max-width:290px;
   transform:none!important;visibility:visible!important;margin-left:0!important;}
 section[data-testid="stSidebar"] *{color:#e8f2f5;}
-section[data-testid="stSidebar"] .block-container{padding:1.3rem 1.1rem;}
+section[data-testid="stSidebar"] .block-container{padding:.65rem 1.1rem .65rem;}
 .brand{display:flex;gap:.75rem;align-items:center;padding:.2rem .2rem 1.1rem;
   border-bottom:1px solid rgba(255,255,255,.14);margin-bottom:1rem;}
 .brand-mark{width:46px;height:46px;border-radius:13px;flex:0 0 46px;
