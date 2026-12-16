@@ -337,18 +337,6 @@ div[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);
 section[data-testid="stSidebar"] .stButton button{font-size:.95rem;}
 
 
-/* sticky sidebar header/footer, middle scrolls behind */
-div[data-testid='stLayoutWrapper']:has(>.st-key-side_brand),.st-key-side_brand{position:sticky;top:-1.6rem;z-index:20;
-  background:#0a3247;
-  padding:1.55rem 0 .9rem;margin:-1.6rem 0 .2rem;
-  border-bottom:1px solid rgba(255,255,255,.13);
-  box-shadow:0 18px 24px -18px rgba(0,0,0,.65);}
-div[data-testid='stLayoutWrapper']:has(>.st-key-side_live),.st-key-side_live{position:sticky;bottom:-1.6rem;z-index:20;
-  background:#0d4a43;
-  padding:.9rem 0 1.55rem;margin:.4rem 0 -1.6rem;
-  border-top:1px solid rgba(255,255,255,.13);
-  box-shadow:0 -18px 24px -18px rgba(0,0,0,.65);}
-
 /* ---------- welcome v3: full-screen split landing ---------- */
 .wl-brand{display:flex;align-items:center;gap:.85rem;margin-bottom:2.6rem;}
 .wl-brand .mark{width:52px;height:52px;border-radius:16px;flex:0 0 52px;
@@ -1519,8 +1507,7 @@ def page_admin(conn) -> None:
 def sidebar(conn) -> str:
     stats = cached_stats()
     with st.sidebar:
-        with st.container(key="side_brand"):
-            st.markdown(
+        st.markdown(
             "<div class='brand'><div class='brand-mark'>"
             "<svg width='26' height='26' viewBox='0 0 24 24' fill='none' "
             "stroke='white' stroke-width='2.4' stroke-linecap='round'>"
@@ -1547,22 +1534,19 @@ def sidebar(conn) -> str:
             st.session_state["page"] = "Home"
             st.rerun()
         st.markdown(
-            "<div class='side-card'><b>Artificial Intelligence CCA Project</b><br/>"
-            "<span class='dim'>Wasif Ali (245187) · Haseeb Shah (245391)<br/>"
-            "Instructor: Mustajab Hussain<br/>"
-            "Air University, Kamra Campus · BSCS-F24B</span></div>",
+            f"<div class='side-card'><b>Live board</b>"
+            f"<div class='side-stats'>"
+            f"<div class='side-stat'><div class='n'>{stats['open_lost']}</div>"
+            f"<div class='t'>Lost</div></div>"
+            f"<div class='side-stat'><div class='n'>{stats['open_found']}</div>"
+            f"<div class='t'>Found</div></div>"
+            f"<div class='side-stat'><div class='n'>{stats['resolved']}</div>"
+            f"<div class='t'>Reunited</div></div></div></div>"
+            f"<div class='side-card'><b>Artificial Intelligence CCA Project</b><br/>"
+            f"<span class='dim'>Wasif Ali (245187) · Haseeb Shah (245391)<br/>"
+            f"Instructor: Mustajab Hussain<br/>"
+            f"Air University, Kamra Campus · BSCS-F24B</span></div>",
             unsafe_allow_html=True)
-        with st.container(key="side_live"):
-            st.markdown(
-                f"<div class='side-card'><b>Live board</b>"
-                f"<div class='side-stats'>"
-                f"<div class='side-stat'><div class='n'>{stats['open_lost']}</div>"
-                f"<div class='t'>Lost</div></div>"
-                f"<div class='side-stat'><div class='n'>{stats['open_found']}</div>"
-                f"<div class='t'>Found</div></div>"
-                f"<div class='side-stat'><div class='n'>{stats['resolved']}</div>"
-                f"<div class='t'>Reunited</div></div></div></div>",
-                unsafe_allow_html=True)
     return st.session_state.get("page", "Home")
 
 
