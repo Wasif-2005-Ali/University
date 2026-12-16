@@ -338,7 +338,7 @@ div[data-testid="stSidebarUserContent"]{padding:.7rem .9rem .7rem!important;}
 /* sidebar tagline/menu polish */
 .brand-sub{font-size:.82rem;line-height:1.45;}
 .brand-name{white-space:nowrap;}
-.nav-label{margin:.35rem .35rem .5rem;}
+.nav-label{margin:.3rem .35rem 1.4rem;}
 section[data-testid="stSidebar"] .stButton button{font-size:.95rem;}
 
 
