@@ -1340,7 +1340,7 @@ def page_model() -> None:
     st.markdown("<div class='section-title'>Known limitations</div>",
                 unsafe_allow_html=True)
     limits = [
-        ("Ten categories", "The CNN recognises 10 common categories; "
+        ("Eleven categories", "The CNN recognises 11 common categories; "
          "unusual items fall back to the closest one, so the reporter can "
          "always correct the category."),
         ("Similarity ≠ ownership", "Visual similarity is not proof of "
@@ -1416,7 +1416,7 @@ def page_welcome(conn) -> None:
             "<div class='t'>Open found</div></div>"
             f"<div class='wl-stat'><div class='n'>{stats['resolved']}</div>"
             "<div class='t'>Reunited</div></div>"
-            "<div class='wl-stat'><div class='n'>10</div>"
+            "<div class='wl-stat'><div class='n'>11</div>"
             "<div class='t'>AI categories</div></div>"
             "</div>"
             "<p class='wl-foot'>Artificial Intelligence CCA Project · "
