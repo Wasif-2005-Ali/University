@@ -281,7 +281,7 @@ div[data-testid="stAlert"]{border-radius:14px;}
   linear-gradient(180deg,#eef4f7 0,#f7fafc 360px,#f7fafc 100%);}
 header[data-testid="stHeader"]{height:0;}
 [data-testid="stDecoration"],[data-testid="stStatusWidget"]{display:none;}
-.block-container{max-width:1180px;padding:1.6rem 2.2rem 3.2rem;}
+.block-container{max-width:min(1520px,96vw);padding:1.6rem 2.2rem 3.2rem;}
 div[data-testid="stVerticalBlock"]{gap:.9rem;}
 section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"]{gap:.18rem;}
 section[data-testid="stSidebar"] div[data-testid="stElementContainer"]{margin-bottom:0!important;}
@@ -339,35 +339,40 @@ div[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);
 .wl-eyebrow{display:inline-block;color:#5eead4;border:1px solid rgba(94,234,212,.4);
   background:rgba(45,212,191,.1);border-radius:999px;padding:.34rem .85rem;
   font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;}
-.wl-h1{color:#fff;font-size:4.1rem;line-height:1.04;letter-spacing:-.04em;
+.wl-h1{color:#fff;font-size:clamp(2.6rem,4.6vw,5.2rem);line-height:1.04;letter-spacing:-.04em;
   font-weight:850;margin:1.15rem 0 1rem;}
 .wl-h1 .accent{color:#2dd4bf;}
-.wl-p{color:#c9e2ea;font-size:1.08rem;line-height:1.75;max-width:560px;margin:0;}
+.wl-p{color:#c9e2ea;font-size:clamp(1rem,1.15vw,1.22rem);line-height:1.75;max-width:640px;margin:0;}
 .wl-feats{margin:1.7rem 0 0;display:grid;gap:.8rem;}
-.wl-feat{display:flex;gap:.8rem;align-items:flex-start;color:#e6f4f7;font-size:.98rem;line-height:1.55;}
+.wl-feat{display:flex;gap:.8rem;align-items:flex-start;color:#e6f4f7;font-size:clamp(.94rem,1.05vw,1.08rem);line-height:1.55;}
 .wl-feat .tick{width:26px;height:26px;border-radius:50%;flex:0 0 26px;
   background:rgba(45,212,191,.16);border:1px solid rgba(94,234,212,.45);
   color:#5eead4;display:flex;align-items:center;justify-content:center;
   font-size:.8rem;font-weight:900;margin-top:.05rem;}
 .wl-feat b{color:#fff;}
-.wl-stats{display:flex;gap:2.2rem;margin-top:2.3rem;padding-top:1.5rem;
+.wl-stats{display:flex;gap:clamp(1.6rem,3.5vw,3.6rem);margin-top:2.3rem;padding-top:1.5rem;
   border-top:1px solid rgba(255,255,255,.14);flex-wrap:wrap;}
-.wl-stat .n{color:#fff;font-size:1.9rem;font-weight:850;line-height:1;letter-spacing:-.02em;}
+.wl-stat .n{color:#fff;font-size:clamp(1.7rem,2.2vw,2.5rem);font-weight:850;line-height:1;letter-spacing:-.02em;}
 .wl-stat .t{color:#9fc9d4;font-size:.74rem;font-weight:700;text-transform:uppercase;
   letter-spacing:.09em;margin-top:.4rem;}
 .wl-foot{color:#7fa8b8;font-size:.82rem;line-height:1.7;margin-top:2rem;}
-.wl-panel-head h2{font-size:1.65rem;letter-spacing:-.025em;margin:.1rem 0 .35rem;}
-.wl-panel-head p{color:var(--muted);line-height:1.65;margin:0 0 1.2rem;font-size:.96rem;}
-.wl-divider{display:flex;align-items:center;gap:.9rem;color:#93a7b8;font-size:.78rem;
+/* The entry panel is a white card on the dark welcome background, so its
+   text colours are pinned explicitly: without this, Streamlit's own
+   heading/label colours (or a theme change) can leave dark text on the
+   dark page if the card background ever fails to apply. */
+.wl-panel-head h2{font-size:1.65rem;letter-spacing:-.025em;margin:.1rem 0 .35rem;
+  color:var(--ink)!important;}
+.wl-panel-head p{color:#43596b!important;line-height:1.65;margin:0 0 1.2rem;font-size:.96rem;}
+.wl-divider{display:flex;align-items:center;gap:.9rem;color:#5b7186!important;font-size:.78rem;
   font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin:1.35rem 0 1rem;}
-.wl-divider::before,.wl-divider::after{content:"";flex:1;height:1px;background:var(--line);}
-.wl-admin-note{color:var(--muted);font-size:.87rem;line-height:1.6;margin:.2rem 0 .8rem;}
+.wl-divider::before,.wl-divider::after{content:"";flex:1;height:1px;background:#cfdde7;}
+.wl-admin-note{color:#43596b!important;font-size:.87rem;line-height:1.6;margin:.2rem 0 .8rem;}
 @media (max-width:900px){.wl-h1{font-size:2.7rem;}.wl-brand{margin-bottom:1.6rem;}}
 
 /* ---------- clean UI v3 ---------- */
 section[data-testid="stSidebar"]{min-width:272px;max-width:272px;}
 .hero{padding:2.25rem 2.6rem 2.05rem;border-radius:24px;}
-.hero h1{font-size:2.55rem;}
+.hero h1{font-size:clamp(2.1rem,3.4vw,3.4rem);}
 .page-head h1{font-size:1.85rem;}
 .section-title{font-size:1.2rem;margin-top:1.45rem;}
 .stat-card,.step-card{padding:1.2rem 1.3rem;}
@@ -1265,19 +1270,26 @@ def page_welcome(conn) -> None:
         "radial-gradient(820px 520px at -12% 108%,rgba(14,165,183,.30),transparent 60%),"
         "linear-gradient(124deg,#04222f 0%,#07384d 46%,#0b5e57 108%)!important;"
         "background-attachment:fixed!important;}"
-        ".block-container{max-width:1280px!important;min-height:100vh;"
-        "display:flex;flex-direction:column;justify-content:center;"
-        "padding:2.4rem 3rem!important;}"
-        ".st-key-wl_panel{background:#ffffff!important;"
+        ".block-container{max-width:none!important;width:100%!important;"
+        "min-height:100vh;display:flex;flex-direction:column;"
+        "justify-content:center;"
+        "padding:clamp(1.4rem,4vh,3rem) clamp(1.4rem,5vw,6rem)!important;}"
+        ".st-key-wl_panel{background:#ffffff!important;max-width:580px;"
+        "margin-left:auto;width:100%;"
         "border:none!important;border-radius:26px!important;"
-        "padding:1.5rem 1.7rem!important;"
+        "padding:1.5rem 1.7rem!important;color:#0f2233!important;"
         "box-shadow:0 36px 70px -30px rgba(0,0,0,.65)!important;}"
-        ".st-key-wl_panel label p{color:#0f2233!important;}"
+        ".st-key-wl_panel h2{color:#0f2233!important;}"
+        ".st-key-wl_panel .wl-panel-head p,"
+        ".st-key-wl_panel .wl-admin-note{color:#43596b!important;}"
+        ".st-key-wl_panel .wl-divider{color:#5b7186!important;}"
+        ".st-key-wl_panel label,.st-key-wl_panel label p{"
+        "color:#0f2233!important;}"
         "@media (max-width:900px){.block-container{padding:1.6rem 1.2rem!important;"
         "justify-content:flex-start;}}"
         "</style>", unsafe_allow_html=True)
     stats = cached_stats()
-    left, right = st.columns([1.35, 1], gap="large",
+    left, right = st.columns([1.55, 1], gap="large",
                              vertical_alignment="center")
     with left:
         st.markdown(
