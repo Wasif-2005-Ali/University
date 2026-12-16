@@ -79,8 +79,14 @@ h1,h2,h3{color:var(--ink);letter-spacing:-.02em;}
 p,li{color:#243b4d;}
 
 /* ---------- sidebar ---------- */
+/* Sidebar is the only navigation, so it must never collapse away:
+   hide the collapse/expand controls and pin the sidebar open. */
+[data-testid="stSidebarCollapseButton"],
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stExpandSidebarButton"]{display:none!important;}
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#0a3247,#0b3b4f 55%,#0d4a43);
-  border-right:none;min-width:290px;max-width:290px;}
+  border-right:none;min-width:290px;max-width:290px;
+  transform:none!important;visibility:visible!important;margin-left:0!important;}
 section[data-testid="stSidebar"] *{color:#e8f2f5;}
 section[data-testid="stSidebar"] .block-container{padding:1.3rem 1.1rem;}
 .brand{display:flex;gap:.75rem;align-items:center;padding:.2rem .2rem 1.1rem;
