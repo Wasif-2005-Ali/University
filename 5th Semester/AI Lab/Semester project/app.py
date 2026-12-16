@@ -14,7 +14,10 @@ of the default Streamlit styling.
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import html
+import os
 import json
 import sys
 import uuid
@@ -74,6 +77,10 @@ html,body,[class*="css"]{font-family:'Inter',-apple-system,'Segoe UI',sans-serif
 .stApp{background:linear-gradient(180deg,#eef4f7 0,#f7fafc 340px,#f7fafc 100%);}
 header[data-testid="stHeader"]{background:transparent;}
 [data-testid="stToolbar"]{display:none;}
+.stButton>button[kind="primary"],.stFormSubmitButton>button[kind="primary"]{color:#fff!important;}
+.stButton>button[kind="primary"] *,.stFormSubmitButton>button[kind="primary"] *{color:#fff!important;}
+.stFormSubmitButton>button{background:linear-gradient(90deg,#0f766e,#0d9488)!important;color:#fff!important;border:none!important;}
+.stFormSubmitButton>button *{color:#fff!important;}
 .block-container{max-width:1220px;padding:1.4rem 2rem 3rem;}
 h1,h2,h3{color:var(--ink);letter-spacing:-.02em;}
 p,li{color:#243b4d;}
@@ -127,6 +134,18 @@ section[data-testid="stSidebar"] .stButton>button[kind="primary"]{
   padding:.5rem .4rem;text-align:center;}
 .side-stat .n{font-size:1.15rem;font-weight:800;color:#fff;line-height:1;}
 .side-stat .t{font-size:.66rem;color:#a9c6d2;text-transform:uppercase;letter-spacing:.06em;}
+
+/* ---------- welcome screen ---------- */
+.welcome{max-width:860px;margin:3.2rem auto 0;text-align:center;}
+.welcome .hero{margin-bottom:1.6rem;}
+.welcome h1{color:#fff;font-size:2.7rem;line-height:1.12;margin:.8rem 0;}
+.welcome .hero p{color:#d7e9ef;font-size:1.05rem;line-height:1.65;}
+.welcome-card{background:#fff;border:1px solid var(--line);border-radius:18px;
+  padding:1.6rem 1.8rem;box-shadow:var(--shadow);text-align:left;height:100%;}
+.welcome-card h3{margin:.2rem 0 .5rem;}
+.welcome-card p{color:var(--muted);line-height:1.6;font-size:.94rem;}
+.admin-badge{display:inline-block;background:#fffaeb;color:#b54708!important;border:1px solid #fedf89;
+  border-radius:999px;padding:.18rem .65rem;font-size:.74rem;font-weight:750;}
 
 /* ---------- hero & page headers ---------- */
 .hero{position:relative;overflow:hidden;border-radius:22px;color:#fff;
@@ -346,6 +365,31 @@ def get_conn():
     return dbmod.connect(DB_PATH)
 
 
+def category_options(conn) -> tuple[list[str], dict[str, str]]:
+    """Active categories as slugs + grouped display labels."""
+    cats = dbmod.list_categories(conn)
+    labels = {c["slug"]: f"{c['group_name']} — {c['name']}" for c in cats}
+    return [c["slug"] for c in cats], labels
+
+
+def cat_name(slug: str) -> str:
+    return DISPLAY.get(slug, slug.replace("_", " ").title())
+
+
+def admin_password_ok(password: str) -> bool:
+    expected = ""
+    try:
+        expected = str(st.secrets.get("ADMIN_PASSWORD", ""))
+    except Exception:
+        expected = ""
+    expected = expected or os.environ.get("ADMIN_PASSWORD", "")
+    if not expected:
+        return False
+    return hmac.compare_digest(
+        hashlib.sha256(password.encode()).hexdigest(),
+        hashlib.sha256(expected.encode()).hexdigest())
+
+
 def save_upload(image: Image.Image) -> str:
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     name = f"{uuid.uuid4().hex[:12]}.jpg"
@@ -358,7 +402,7 @@ def badges_html(item: dict) -> str:
     return (f"<span class='badge badge-{item['report_type']}'>"
             f"{'● Lost' if item['report_type'] == 'lost' else '● Found'}</span> "
             f"<span class='badge badge-cat'>"
-            f"{esc(DISPLAY.get(item['category'], item['category']))}</span>")
+            f"{esc(cat_name(item['category']))}</span>")
 
 
 def meta_html(item: dict) -> str:
@@ -372,7 +416,7 @@ def confidence_html(item: dict) -> str:
         return ""
     conf = min(item.get("prediction_confidence") or 0, 0.999)
     return (f"<div class='conf-row'><span>CNN: "
-            f"{esc(DISPLAY.get(item['predicted_category'], ''))}</span>"
+            f"{esc(cat_name(item['predicted_category']))}</span>"
             f"{bar(conf)}<b>{conf:.0%}</b></div>")
 
 
@@ -630,13 +674,25 @@ def page_report(conn, report_type: str) -> None:
                 title = st.text_input(
                     "Title *", placeholder="e.g. Black leather wallet")
                 c1, c2 = st.columns(2)
-                default_idx = CLASSES.index(analysis["category"]) if analysis else 0
+                cat_slugs, cat_labels = category_options(conn)
+                default_idx = (cat_slugs.index(analysis["category"])
+                               if analysis and analysis["category"] in cat_slugs else 0)
                 category = c1.selectbox(
-                    "Category *", CLASSES, index=default_idx,
-                    format_func=lambda c: DISPLAY[c],
+                    "Category *", cat_slugs, index=default_idx,
+                    format_func=lambda c: cat_labels.get(c, cat_name(c)),
                     key=f"cat_{report_type}_"
                         f"{analysis['category'] if analysis else 'none'}",
-                    help="Pre-filled by the CNN when you upload a photo.")
+                    help="Grouped categories: Electronics & Gadgets, "
+                         "Stationery, Clothing, Bags & Accessories, "
+                         "Documents & Cards, Other. Pre-filled by the CNN "
+                         "when you upload a photo; correct it if needed.")
+                custom_category = ""
+                if category == "other":
+                    custom_category = st.text_input(
+                        "Write your own category *",
+                        placeholder="e.g. Charger, Glasses, Calculator, Jacket",
+                        help="It will be added to the category list so "
+                             "matching and search work for it too.")
                 location = c2.selectbox("Location *", LOCATIONS)
                 item_date = st.date_input(
                     "Date it was " + ("lost" if lost else "found") + " *",
@@ -676,6 +732,8 @@ def page_report(conn, report_type: str) -> None:
             errors.append("Upload a photograph — the AI matching needs it.")
         if not title.strip():
             errors.append("Give the item a title.")
+        if category == "other" and not custom_category.strip():
+            errors.append("Write your own category, or pick one from the list.")
         if not contact_name.strip() or not contact_info.strip():
             errors.append("Add your name and a phone number or email so the "
                           "other person can reach you after verification.")
@@ -686,6 +744,8 @@ def page_report(conn, report_type: str) -> None:
             for error in errors:
                 st.error(error)
             return
+        if category == "other" and custom_category.strip():
+            category = dbmod.add_category(conn, custom_category, "Other")
         item = {
             "report_type": report_type, "title": title.strip(),
             "category": category, "description": description.strip(),
@@ -781,9 +841,11 @@ def page_browse(conn) -> None:
         report_type = cols[0].segmented_control(
             "Type", ["All", "lost", "found"], default="All",
             format_func=lambda v: v.title(), key="browse_type")
+        cat_slugs, cat_labels = category_options(conn)
         category = cols[1].selectbox(
-            "Category", ["All"] + CLASSES,
-            format_func=lambda c: DISPLAY.get(c, c))
+            "Category", ["All"] + cat_slugs,
+            format_func=lambda c: "All categories" if c == "All"
+            else cat_labels.get(c, cat_name(c)))
         search = cols[2].text_input(
             "Search", placeholder="Title, description or location…")
     items = dbmod.list_items(
@@ -916,6 +978,155 @@ def page_model() -> None:
                      unsafe_allow_html=True)
 
 
+# ------------------------------------------------------------------ welcome / admin
+def page_welcome(conn) -> None:
+    """First screen: continue as guest, or log in as admin."""
+    st.markdown(
+        "<style>section[data-testid='stSidebar']{display:none!important;}"
+        ".block-container{max-width:980px;}</style>",
+        unsafe_allow_html=True)
+    stats = dbmod.stats(conn)
+    st.markdown(
+        "<div class='welcome'><div class='hero'>"
+        "<span class='eyebrow'>AIR UNIVERSITY · KAMRA CAMPUS</span>"
+        "<h1>Lost &amp; Found <span style='color:#2dd4bf'>AI</span></h1>"
+        "<p>Report a lost or found item with a photograph. A convolutional "
+        "neural network recognises it, K-nearest-neighbour matching ranks "
+        "the closest reports, and contact details are revealed only after "
+        "a verification question — so items return to their real owners.</p>"
+        "<div class='hero-chips'>"
+        "<span class='hero-chip'>🧠 CNN image recognition</span>"
+        "<span class='hero-chip'>🎯 Explainable match scores</span>"
+        "<span class='hero-chip'>🔐 Privacy-safe handover</span></div>"
+        "</div></div>", unsafe_allow_html=True)
+
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.markdown(
+            "<div class='welcome-card'><h3>👋 Continue as Guest</h3>"
+            "<p>No sign-in needed. Report a lost or found item, search "
+            "matches by photograph, and browse the board. This is the "
+            "normal way students use the system.</p></div>",
+            unsafe_allow_html=True)
+        if st.button("Continue as Guest →", type="primary", width="stretch"):
+            st.session_state["entered"] = True
+            st.session_state["is_admin"] = False
+            st.session_state["page"] = "Home"
+            st.rerun()
+    with right:
+        st.markdown(
+            "<div class='welcome-card'><h3>🛡️ Login as Admin</h3>"
+            "<p>For the campus lost &amp; found office only. Manage "
+            "categories, review every report, remove fake listings and "
+            "see board statistics.</p></div>",
+            unsafe_allow_html=True)
+        with st.form("admin_login"):
+            password = st.text_input("Admin password", type="password",
+                                     placeholder="Enter admin password")
+            submitted = st.form_submit_button("Login as Admin",
+                                              width="stretch")
+        if submitted:
+            if admin_password_ok(password):
+                st.session_state["entered"] = True
+                st.session_state["is_admin"] = True
+                st.session_state["page"] = "Admin Panel"
+                st.rerun()
+            else:
+                st.error("Wrong admin password. Students should use "
+                         "“Continue as Guest” — no password needed there.")
+    st.markdown(
+        f"<p style='text-align:center;color:#5b7186;margin-top:1.4rem'>"
+        f"Live board: <b>{stats['open_lost']}</b> lost · "
+        f"<b>{stats['open_found']}</b> found · "
+        f"<b>{stats['resolved']}</b> reunited · "
+        f"Wasif Ali (245187) · Haseeb Shah (245391) · BSCS-F24B</p>",
+        unsafe_allow_html=True)
+
+
+def page_admin(conn) -> None:
+    if not st.session_state.get("is_admin"):
+        st.error("Admin login required.")
+        return
+    page_header(
+        "Admin panel",
+        "Manage categories, reports and the board",
+        "Only the admin sees this page. Category changes appear "
+        "immediately in the report form and browse filters.")
+    stats = dbmod.stats(conn)
+    cols = st.columns(4)
+    for col, label, value in zip(
+            cols,
+            ["Open lost", "Open found", "Reunited", "Total reports"],
+            [stats["open_lost"], stats["open_found"],
+             stats["resolved"], stats["total"]]):
+        col.metric(label, value)
+
+    st.markdown("<div class='section-title'>Categories</div>",
+                unsafe_allow_html=True)
+    st.caption("Main groups: Electronics & Gadgets, Stationery, Clothing, "
+               "Bags & Accessories, Documents & Cards, Other. The CNN "
+               "auto-recognises its 10 trained categories; admin-added "
+               "categories are selected manually and still match by photo.")
+    with st.form("add_category"):
+        c1, c2 = st.columns([1.4, 1])
+        new_name = c1.text_input("New category name",
+                                 placeholder="e.g. ID Card, Charger, Jacket")
+        new_group = c2.selectbox("Main group", dbmod.CATEGORY_GROUPS)
+        if st.form_submit_button("Add category", type="primary"):
+            if new_name.strip():
+                dbmod.add_category(conn, new_name, new_group)
+                st.success(f"Category “{new_name.strip().title()}” added "
+                           f"under {new_group}.")
+                st.rerun()
+            else:
+                st.error("Write a category name first.")
+
+    cats = dbmod.list_categories(conn, only_active=False)
+    counts = {r["category"]: r for r in dbmod.category_counts(conn)}
+    for cat in cats:
+        with st.expander(
+                f"{cat['group_name']} — {cat['name']}"
+                + ("" if cat["active"] else "  (disabled)")
+                + f"  ·  {counts.get(cat['slug'], {}).get('total', 0)} reports"):
+            with st.form(f"edit_cat_{cat['slug']}"):
+                e1, e2, e3 = st.columns([1.4, 1, 0.7])
+                name = e1.text_input("Name", value=cat["name"])
+                group = e2.selectbox(
+                    "Main group", dbmod.CATEGORY_GROUPS,
+                    index=dbmod.CATEGORY_GROUPS.index(cat["group_name"])
+                    if cat["group_name"] in dbmod.CATEGORY_GROUPS else 0)
+                active = e3.checkbox("Active", value=bool(cat["active"]))
+                if cat["cnn_class"]:
+                    st.caption("CNN auto-recognises this category from a photo.")
+                if st.form_submit_button("Save"):
+                    dbmod.update_category(conn, cat["slug"], name, group, active)
+                    st.success("Category updated.")
+                    st.rerun()
+
+    st.markdown("<div class='section-title'>All reports</div>",
+                unsafe_allow_html=True)
+    items = dbmod.list_items(conn, only_open=False)
+    if not items:
+        empty_state("📭", "No reports yet",
+                    "Reports submitted by guests will appear here for review.")
+    for item in items:
+        with st.container(border=True):
+            a, b, c = st.columns([3, 1, 1])
+            a.markdown(
+                f"**#{item['id']} · {esc(item['title'])}**  \n"
+                f"{item['report_type'].title()} · {cat_name(item['category'])} · "
+                f"{esc(item['location'])} · {esc(item['item_date'])} · "
+                f"status: {item['status']}  \n"
+                f"Contact: {esc(item['contact_name'])} — {esc(item['contact_info'])}")
+            if item["status"] == "open":
+                if b.button("Mark resolved", key=f"adm_res_{item['id']}"):
+                    dbmod.mark_resolved(conn, item["id"])
+                    st.rerun()
+            if c.button("Delete", key=f"adm_del_{item['id']}"):
+                dbmod.delete_item(conn, item["id"])
+                st.rerun()
+
+
 # ------------------------------------------------------------------ shell
 def sidebar(conn) -> str:
     stats = dbmod.stats(conn)
@@ -930,10 +1141,22 @@ def sidebar(conn) -> str:
             "</div></div>", unsafe_allow_html=True)
         st.markdown("<div class='nav-label'>Menu</div>", unsafe_allow_html=True)
         current = st.session_state.get("page", "Home")
-        for name, icon in PAGES:
+        nav_pages = list(PAGES)
+        if st.session_state.get("is_admin"):
+            nav_pages.append(("Admin Panel", ":material/admin_panel_settings:"))
+        for name, icon in nav_pages:
             st.button(name, icon=icon, width="stretch",
                       type="primary" if name == current else "secondary",
                       key=f"nav_{name}", on_click=go_to, args=(name,))
+        if st.session_state.get("is_admin"):
+            st.markdown("<span class='admin-badge'>🛡️ Admin mode</span>",
+                        unsafe_allow_html=True)
+        if st.button("Switch user / Logout", icon=":material/logout:",
+                     width="stretch", key="nav_logout"):
+            st.session_state["entered"] = False
+            st.session_state["is_admin"] = False
+            st.session_state["page"] = "Home"
+            st.rerun()
         st.markdown(
             f"<div class='side-card'><b>Live board</b>"
             f"<div class='side-stats'>"
@@ -953,8 +1176,15 @@ def sidebar(conn) -> str:
 
 def main() -> None:
     conn = get_conn()
+    if not st.session_state.get("entered"):
+        page_welcome(conn)
+        return
     page = sidebar(conn)
-    if page == "Home":
+    if page == "Admin Panel" and st.session_state.get("is_admin"):
+        page_admin(conn)
+    elif page == "Admin Panel":
+        page_home(conn)
+    elif page == "Home":
         page_home(conn)
     elif page == "Report Lost Item":
         page_report(conn, "lost")
