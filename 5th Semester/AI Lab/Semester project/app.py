@@ -330,10 +330,15 @@ div[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);
 
 
 
+
+/* remove Streamlit sidebar header spacer + excess bottom padding */
+div[data-testid="stSidebarHeader"]{display:none!important;height:0!important;}
+div[data-testid="stSidebarUserContent"]{padding:.7rem .9rem .7rem!important;}
+
 /* sidebar tagline/menu polish */
 .brand-sub{font-size:.82rem;line-height:1.45;}
 .brand-name{white-space:nowrap;}
-.nav-label{margin:1.15rem .35rem .55rem;}
+.nav-label{margin:.35rem .35rem .5rem;}
 section[data-testid="stSidebar"] .stButton button{font-size:.95rem;}
 
 
