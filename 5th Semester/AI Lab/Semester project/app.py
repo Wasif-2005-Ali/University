@@ -14,6 +14,7 @@ of the default Streamlit styling.
 from __future__ import annotations
 
 import base64
+import io
 import hashlib
 import hmac
 import html
@@ -360,9 +361,15 @@ def ai_result_card(analysis: dict) -> None:
 def get_conn():
     DATA_DIR.mkdir(exist_ok=True)
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    # The database starts empty: every report shown in the app is a real
-    # report submitted by a user. No sample/dummy listings are seeded.
-    return dbmod.connect(DB_PATH)
+    # Permanent cloud database (Neon PostgreSQL) when DATABASE_URL is set
+    # in Streamlit secrets; local SQLite file otherwise. The board starts
+    # empty: no sample/dummy listings are seeded.
+    database_url = ""
+    try:
+        database_url = str(st.secrets.get("DATABASE_URL", ""))
+    except Exception:
+        database_url = ""
+    return dbmod.connect(DB_PATH, database_url=database_url or None)
 
 
 def category_options(conn) -> tuple[list[str], dict[str, str]]:
@@ -391,10 +398,13 @@ def admin_password_ok(password: str) -> bool:
 
 
 def save_upload(image: Image.Image) -> str:
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    name = f"{uuid.uuid4().hex[:12]}.jpg"
-    image.convert("RGB").save(UPLOAD_DIR / name, quality=90)
-    return str((UPLOAD_DIR / name).relative_to(ROOT))
+    """Photo as a compressed base64 data URI, stored inside the database
+    itself so it survives Streamlit restarts along with the report."""
+    img = image.convert("RGB")
+    img.thumbnail((800, 800))
+    buffer = io.BytesIO()
+    img.save(buffer, format="JPEG", quality=82)
+    return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
 # ------------------------------------------------------------------ cards
@@ -422,8 +432,9 @@ def confidence_html(item: dict) -> str:
 
 def item_card(conn, item: dict) -> None:
     with st.container(border=True):
-        uri = image_data_uri(str(ROOT / item["image_path"])) \
-            if item.get("image_path") else ""
+        uri = item.get("image_data") or (
+            image_data_uri(str(ROOT / item["image_path"]))
+            if item.get("image_path") else "")
         img = f"<img class='item-img' src='{uri}' alt=''/>" if uri else ""
         st.markdown(
             f"{img}<div style='margin-top:.8rem'>{badges_html(item)}</div>"
@@ -476,8 +487,9 @@ def match_card(conn, rank: int, result: dict) -> None:
     with st.container(border=True):
         cols = st.columns([1.05, 1.9, 1.05], gap="medium")
         with cols[0]:
-            uri = image_data_uri(str(ROOT / result["image_path"])) \
-                if result.get("image_path") else ""
+            uri = result.get("image_data") or (
+                image_data_uri(str(ROOT / result["image_path"]))
+                if result.get("image_path") else "")
             if uri:
                 st.markdown(f"<img class='match-img' src='{uri}' alt=''/>",
                             unsafe_allow_html=True)
@@ -764,7 +776,7 @@ def page_report(conn, report_type: str) -> None:
             "report_type": report_type, "title": title.strip(),
             "category": category, "description": description.strip(),
             "location": location, "item_date": item_date.isoformat(),
-            "image_path": save_upload(image),
+            "image_data": save_upload(image),
             "predicted_category": analysis["category"],
             "prediction_confidence": analysis["confidence"],
             "contact_name": contact_name.strip(),

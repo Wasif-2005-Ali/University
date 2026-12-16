@@ -98,7 +98,7 @@ See `model/metrics.json` for the exact numbers of the shipped model.
 app.py                  Streamlit application
 src/cnn.py              CNN implementation (NumPy, from scratch)
 src/matching.py         KNN retrieval + explainable match scoring
-src/db.py               SQLite storage + verification-claim logic
+src/db.py               PostgreSQL (Neon, permanent) in deployment / SQLite locally storage + verification-claim logic
 src/prepare_dataset.py  dataset download/build from open sources
 src/train.py            training + evaluation + plots
 model/                  trained weights, metrics, confusion matrix, curves
@@ -126,3 +126,10 @@ requirements.txt        app dependencies
 - Openverse API — https://api.openverse.org
 - Streamlit documentation — https://docs.streamlit.io
 - scikit-learn (KNN, metrics) — https://scikit-learn.org
+
+
+## Permanent database (deployment)
+
+Set `DATABASE_URL` in Streamlit secrets to a PostgreSQL (Neon) connection
+string and reports, photos, categories and locations are stored permanently
+in the cloud database. Without it, the app uses a local SQLite file.
