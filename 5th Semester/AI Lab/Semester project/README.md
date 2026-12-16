@@ -24,6 +24,15 @@ claimant answers the reporter's verification question.
   handbag, headphones, keys, laptop, mobile phone, umbrella, wallet
 - Instant top-5 match suggestions with an explainable score
   (image similarity 65%, category 20%, location 10%, date 5%)
+- Grouped categories — Electronics & Gadgets, Stationery, Clothing,
+  Bags & Accessories, Documents & Cards, Other — with a write-your-own
+  category option for anything unusual
+- Welcome screen: continue as guest with no sign-in, or log in as admin
+- Locations list (Cafe, Parking, Library, Sports Complex, Other)
+  with an Other option to write any place
+- Admin panel (password protected): add/edit/disable categories and
+  locations, review
+  every report, mark resolved, delete fake listings, board statistics
 - Browse and search open reports by type, category and keyword
 - Privacy-safe claim flow: contact details are revealed only after the
   claimant answers a verification question (answer stored as a hash)
@@ -40,6 +49,9 @@ streamlit run app.py
 ```
 
 Then open the URL Streamlit prints (usually http://localhost:8501).
+For the admin panel, set an `ADMIN_PASSWORD` environment variable locally
+(or a Streamlit secret named `ADMIN_PASSWORD` when deployed); guests never
+need a password.
 The app starts with an empty database — there are no sample or dummy
 listings. Every report shown is submitted by a real user through the
 **Report Lost Item** / **Report Found Item** pages, and AI matching
@@ -101,8 +113,8 @@ requirements.txt        app dependencies
 
 ## Limitations
 
-- The CNN recognises 10 common categories; unusual items fall back to the
-  closest category and the reporter can always correct it.
+- The CNN auto-recognises 10 common categories; other grouped/admin-added
+  categories are selected manually, and photo matching still works for them.
 - Visual similarity is not proof of ownership — the verification question
   and a physical check complete the handover.
 - Training photos come from public datasets, so very dark or blurry

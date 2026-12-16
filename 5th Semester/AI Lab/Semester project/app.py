@@ -693,7 +693,17 @@ def page_report(conn, report_type: str) -> None:
                         placeholder="e.g. Charger, Glasses, Calculator, Jacket",
                         help="It will be added to the category list so "
                              "matching and search work for it too.")
-                location = c2.selectbox("Location *", LOCATIONS)
+                location = c2.selectbox(
+                    "Location *", dbmod.list_locations(conn),
+                    help="Pick where it was lost/found, or choose Other "
+                         "and write your own place.")
+                custom_location = ""
+                if location == "Other":
+                    custom_location = st.text_input(
+                        "Write the location *",
+                        placeholder="e.g. Cafe, Parking, Library, Sports Complex",
+                        help="It will be added to the location list for "
+                             "future reports too.")
                 item_date = st.date_input(
                     "Date it was " + ("lost" if lost else "found") + " *",
                     value=date.today(), max_value=date.today())
@@ -734,6 +744,8 @@ def page_report(conn, report_type: str) -> None:
             errors.append("Give the item a title.")
         if category == "other" and not custom_category.strip():
             errors.append("Write your own category, or pick one from the list.")
+        if location == "Other" and not custom_location.strip():
+            errors.append("Write the location, or pick one from the list.")
         if not contact_name.strip() or not contact_info.strip():
             errors.append("Add your name and a phone number or email so the "
                           "other person can reach you after verification.")
@@ -746,6 +758,8 @@ def page_report(conn, report_type: str) -> None:
             return
         if category == "other" and custom_category.strip():
             category = dbmod.add_category(conn, custom_category, "Other")
+        if location == "Other" and custom_location.strip():
+            location = dbmod.add_location(conn, custom_location)
         item = {
             "report_type": report_type, "title": title.strip(),
             "category": category, "description": description.strip(),
@@ -791,7 +805,8 @@ def page_match(conn) -> None:
                 type=["jpg", "jpeg", "png"], key="match_upload")
             location = st.selectbox(
                 "Location (optional — improves ranking)",
-                ["Any location"] + LOCATIONS)
+                ["Any location"] + [loc for loc in dbmod.list_locations(conn)
+                                    if loc != "Other"])
             query_date = st.date_input("Date (optional)",
                                        value=date.today(),
                                        max_value=date.today())
@@ -1101,6 +1116,35 @@ def page_admin(conn) -> None:
                 if st.form_submit_button("Save"):
                     dbmod.update_category(conn, cat["slug"], name, group, active)
                     st.success("Category updated.")
+                    st.rerun()
+
+    st.markdown("<div class='section-title'>Locations</div>",
+                unsafe_allow_html=True)
+    st.caption("Places users can pick in the report form. Users can also "
+               "choose Other and write their own place, which is added here.")
+    with st.form("add_location"):
+        l1, l2 = st.columns([2, 1])
+        new_location = l1.text_input(
+            "New location", placeholder="e.g. Cafe, Parking, Library")
+        l2.markdown("<div style='height:1.8rem'></div>", unsafe_allow_html=True)
+        if l2.form_submit_button("Add location", type="primary"):
+            if new_location.strip():
+                dbmod.add_location(conn, new_location)
+                st.success(f"Location “{new_location.strip().title()}” added.")
+                st.rerun()
+            else:
+                st.error("Write a location name first.")
+    ensure = dbmod.list_locations(conn, only_active=False)
+    active_names = set(dbmod.list_locations(conn))
+    for loc in ensure:
+        with st.expander(loc + ("" if loc in active_names else "  (disabled)")):
+            with st.form(f"edit_loc_{dbmod.slugify(loc)}"):
+                e1, e2 = st.columns([2, 0.7])
+                renamed = e1.text_input("Name", value=loc)
+                loc_active = e2.checkbox("Active", value=loc in active_names)
+                if st.form_submit_button("Save"):
+                    dbmod.update_location(conn, loc, renamed, loc_active)
+                    st.success("Location updated.")
                     st.rerun()
 
     st.markdown("<div class='section-title'>All reports</div>",
