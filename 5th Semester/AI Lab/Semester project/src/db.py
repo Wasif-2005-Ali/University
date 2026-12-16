@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS items (
     verification_answer_hash TEXT DEFAULT '',
     verification_answer TEXT DEFAULT '',
     private_mark TEXT DEFAULT '',
+    contact_public INTEGER DEFAULT 0,
     manage_code_hash TEXT DEFAULT '',
     status TEXT DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
     is_sample INTEGER DEFAULT 0,
@@ -166,6 +167,69 @@ class _PGConnection:
                 self._conn = self._open()
 
 
+class _SQLiteCursor:
+    """Materialised SQLite result, safe to read from any thread."""
+
+    def __init__(self, cur):
+        self.lastrowid = cur.lastrowid
+        self._rows = cur.fetchall() if cur.description else []
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return self._rows
+
+    def __iter__(self):
+        return iter(self._rows)
+
+
+class _SQLiteConnection:
+    """Thread-safe local SQLite connection.
+
+    Streamlit caches one shared connection (``@st.cache_resource`` in
+    app.py) but serves each browser session from its own thread, so a
+    plain ``sqlite3`` connection raises ``ProgrammingError: SQLite
+    objects created in a thread can only be used in that same thread``
+    as soon as a second session (or a rerun on another thread) touches
+    it.  ``check_same_thread=False`` alone would allow that sharing but
+    leave concurrent use unserialised, so every statement here runs
+    under one lock and results are materialised before the lock is
+    released.  Autocommit (``isolation_level=None``) makes each locked
+    statement atomic, so a write from one session can never be left
+    half-committed by, or rolled back with, another session's work;
+    ``commit()`` is then a harmless no-op kept for API compatibility
+    with the PostgreSQL wrapper above.
+    """
+
+    def __init__(self, db_path: str | Path):
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(str(db_path),
+                                     check_same_thread=False,
+                                     isolation_level=None)
+        self._conn.row_factory = sqlite3.Row
+        # Wait briefly instead of failing with "database is locked" if
+        # another local process (e.g. a second demo instance) writes.
+        self._conn.execute("PRAGMA busy_timeout=5000")
+        self._conn.execute("PRAGMA journal_mode=WAL")
+
+    def execute(self, sql, params=()):
+        with self._lock:
+            return _SQLiteCursor(self._conn.execute(sql, params or ()))
+
+    def executemany(self, sql, seq):
+        with self._lock:
+            return _SQLiteCursor(self._conn.executemany(sql, list(seq)))
+
+    def executescript(self, script):
+        with self._lock:
+            return _SQLiteCursor(self._conn.executescript(script))
+
+    def commit(self):
+        with self._lock:
+            self._conn.commit()
+
+
 def connect(db_path: str | Path = "", database_url: str | None = None):
     """PostgreSQL when DATABASE_URL is set, otherwise local SQLite."""
     url = database_url or os.environ.get("DATABASE_URL", "")
@@ -178,17 +242,19 @@ def connect(db_path: str | Path = "", database_url: str | None = None):
         for col in ("image_data", "verification_answer", "private_mark",
                     "manage_code_hash"):
             conn.execute(f"ALTER TABLE items ADD COLUMN IF NOT EXISTS {col} TEXT DEFAULT ''")
+        conn.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS contact_public INTEGER DEFAULT 0")
         conn.execute("ALTER TABLE claims ADD COLUMN IF NOT EXISTS claimant_contact TEXT DEFAULT ''")
         conn.commit()
         return conn
-    conn = sqlite3.connect(str(db_path))
-    conn.row_factory = sqlite3.Row
+    conn = _SQLiteConnection(db_path)
     conn.executescript(SCHEMA)
     cols = [row[1] for row in conn.execute("PRAGMA table_info(items)")]
     for col in ("image_data", "verification_answer", "private_mark",
                 "manage_code_hash"):
         if col not in cols:
             conn.execute(f"ALTER TABLE items ADD COLUMN {col} TEXT DEFAULT ''")
+    if "contact_public" not in cols:
+        conn.execute("ALTER TABLE items ADD COLUMN contact_public INTEGER DEFAULT 0")
     claim_cols = [row[1] for row in conn.execute("PRAGMA table_info(claims)")]
     if "claimant_contact" not in claim_cols:
         conn.execute("ALTER TABLE claims ADD COLUMN claimant_contact TEXT DEFAULT ''")
@@ -207,12 +273,12 @@ def add_item(conn, item: dict,
                prediction_confidence, description, location, item_date, image_path,
                image_data, embedding, contact_name, contact_info, verification_question,
                verification_answer_hash, verification_answer, private_mark,
-               manage_code_hash, is_sample)
+               manage_code_hash, is_sample, contact_public)
            VALUES (:report_type, :title, :category, :predicted_category,
                :prediction_confidence, :description, :location, :item_date,
                :image_path, :image_data, :embedding, :contact_name, :contact_info,
                :verification_question, :verification_answer_hash,
-               :verification_answer, :private_mark, :manage_code_hash, :is_sample)""",
+               :verification_answer, :private_mark, :manage_code_hash, :is_sample, :contact_public)""",
         {
             "report_type": item["report_type"],
             "title": item["title"],
@@ -239,6 +305,7 @@ def add_item(conn, item: dict,
             "manage_code_hash": _hash_answer(item["manage_code"])
             if item.get("manage_code") else "",
             "is_sample": int(item.get("is_sample", 0)),
+            "contact_public": int(item.get("contact_public", 0)),
         },
     )
     conn.commit()
@@ -352,6 +419,22 @@ def manage_code_ok(conn, item_id: int, code: str) -> bool:
     if not item or not item.get("manage_code_hash"):
         return False
     return _hash_answer(code) == item["manage_code_hash"]
+
+
+def reporter_contact_ok(conn, item_id: int, contact: str) -> bool:
+    """Fallback when the reporter forgot the manage code: the exact
+    phone/email given in the report (never shown publicly) proves it."""
+    item = get_item(conn, item_id)
+    if not item or not contact.strip():
+        return False
+    saved = (item.get("contact_info") or "").strip().lower()
+    given = contact.strip().lower()
+    if saved == given:
+        return True
+    saved_digits = re.sub(r"\D", "", saved)
+    given_digits = re.sub(r"\D", "", given)
+    return bool(saved_digits) and saved_digits[-10:] == given_digits[-10:] \
+        and len(given_digits) >= 10
 
 
 def mark_resolved(conn, item_id: int) -> None:
