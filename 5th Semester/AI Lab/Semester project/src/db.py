@@ -128,6 +128,9 @@ def connect(db_path: str | Path = "", database_url: str | None = None):
     url = database_url or os.environ.get("DATABASE_URL", "")
     if url:
         conn = _PGConnection(url)
+        # Serialise first-time table creation across simultaneous sessions
+        # (CREATE TABLE IF NOT EXISTS can race on a brand-new database).
+        conn.execute("SELECT pg_advisory_xact_lock(245187)")
         conn.executescript(SCHEMA)
         conn.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS image_data TEXT DEFAULT ''")
         conn.commit()
