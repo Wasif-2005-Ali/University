@@ -636,8 +636,13 @@ def item_card(conn, item: dict) -> None:
                if item.get("description") else "")
             + confidence_html(item),
             unsafe_allow_html=True)
+        if item.get("contact_public"):
+            st.success(f"📞 Finder contact (public): "
+                       f"{item.get('contact_name') or 'Finder'} · "
+                       f"{item.get('contact_info') or ''}")
         claim_form(conn, item)
         manage_form(conn, item)
+        admin_delete(conn, item)
 
 
 def claim_form(conn, item: dict) -> None:
@@ -658,6 +663,10 @@ def claim_form(conn, item: dict) -> None:
                        "like “dark black” for “black” are accepted.")
             st.markdown(f"**Finder's question:** "
                         f"{esc(item['verification_question'])}")
+        elif found and item.get("contact_public"):
+            st.caption("The finder made their contact public — it is "
+                       "shown on the card above. You can also leave your "
+                       "own contact here.")
         elif found:
             st.caption("Leave your name and contact, and the finder's "
                        "contact will be shown to you directly.")
@@ -704,19 +713,44 @@ def claim_form(conn, item: dict) -> None:
 def manage_form(conn, item: dict) -> None:
     """Reporter can mark their own report reunited with its manage code."""
     with st.expander("✅ This is resolved — mark as reunited"):
-        st.caption("Only the reporter can do this, with the 6-digit code "
-                   "shown when the report was submitted.")
+        st.caption("Only the reporter can do this. Use the 6-digit code "
+                   "shown when the report was submitted — or, if you forgot "
+                   "the code, the phone/email you gave in the report.")
         with st.form(f"manage_{item['id']}"):
-            code = st.text_input("Manage code", placeholder="6-digit code")
+            code = st.text_input("Manage code (if you remember it)",
+                                 placeholder="6-digit code")
+            contact = st.text_input(
+                "Forgot the code? Your phone/email from the report",
+                placeholder="e.g. 03001234567")
             submitted = st.form_submit_button("Mark as reunited")
         if submitted:
-            if dbmod.manage_code_ok(conn, item["id"], code.strip()):
+            if (dbmod.manage_code_ok(conn, item["id"], code.strip())
+                    or dbmod.reporter_contact_ok(conn, item["id"], contact)):
                 dbmod.mark_resolved(conn, item["id"])
                 clear_caches()
                 st.success("Marked as reunited. Thank you!")
                 st.rerun()
             else:
-                st.error("That code does not match this report.")
+                st.error("Code/contact does not match this report. "
+                         "Use the same phone/email you gave when reporting, "
+                         "or ask the admin to close it.")
+
+
+def admin_delete(conn, item: dict) -> None:
+    """Admin can delete any report directly from its card."""
+    if not st.session_state.get("is_admin"):
+        return
+    with st.expander("🛡️ Admin: delete this report"):
+        st.caption("Admin only. This permanently deletes the report "
+                   "and its claims.")
+        confirm = st.checkbox("Yes, delete permanently",
+                              key=f"adm_del_confirm_{item['id']}")
+        if st.button("Delete report", key=f"adm_del_btn_{item['id']}",
+                     disabled=not confirm):
+            dbmod.delete_item(conn, item["id"])
+            clear_caches()
+            st.success("Report deleted.")
+            st.rerun()
 
 
 def match_card(conn, rank: int, result: dict) -> None:
@@ -981,6 +1015,7 @@ def page_report(conn, report_type: str) -> None:
                 question = ""
                 answer = ""
                 private_mark = ""
+                contact_public = False
                 if lost:
                     private_mark = st.text_input(
                         "Private identifying mark / nishani (optional)",
@@ -990,6 +1025,15 @@ def page_report(conn, report_type: str) -> None:
                              "never shown publicly. It helps prove the item "
                              "is yours at handover.")
                 else:
+                    visibility = st.radio(
+                        "Your contact visibility",
+                        ["🔐 Private — reveal only after a valid answer",
+                         "🌐 Public — anyone can see my contact"],
+                        help="Private is safer: the owner must answer your "
+                             "private detail question first. Public shows "
+                             "your name and phone/email on the report card "
+                             "for everyone.")
+                    contact_public = visibility.startswith("🌐")
                     question = st.text_input(
                         "Private detail question (recommended)",
                         placeholder="e.g. What colour is the keychain "
@@ -1045,6 +1089,7 @@ def page_report(conn, report_type: str) -> None:
             "verification_question": question.strip(),
             "verification_answer": answer.strip(),
             "private_mark": private_mark.strip(),
+            "contact_public": 1 if contact_public else 0,
         }
         manage_code = f"{random.randint(0, 999999):06d}"
         item["manage_code"] = manage_code
