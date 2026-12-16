@@ -268,6 +268,100 @@ div[data-testid="stAlert"]{border-radius:14px;}
 .footer{margin-top:3rem;padding-top:1.2rem;border-top:1px solid var(--line);
   display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;
   color:#8496a8;font-size:.83rem;}
+
+/* ---------- professional polish v2 ---------- */
+.stApp{background:
+  radial-gradient(900px 420px at 85% -80px, rgba(20,184,166,.14), transparent 60%),
+  radial-gradient(700px 380px at -120px 120px, rgba(11,74,94,.10), transparent 60%),
+  linear-gradient(180deg,#eef4f7 0,#f7fafc 360px,#f7fafc 100%);}
+header[data-testid="stHeader"]{height:0;}
+[data-testid="stDecoration"],[data-testid="stStatusWidget"]{display:none;}
+.block-container{max-width:1180px;padding:1.6rem 2.2rem 3.2rem;}
+div[data-testid="stVerticalBlock"]{gap:.9rem;}
+section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"]{gap:.18rem;}
+section[data-testid="stSidebar"] div[data-testid="stElementContainer"]{margin-bottom:0!important;}
+section[data-testid="stSidebar"] .stButton>button{padding:.62rem .85rem;margin-bottom:.12rem;
+  font-size:.94rem;border-radius:12px;}
+section[data-testid="stSidebar"] .stButton>button:hover{transform:translateX(2px);}
+.brand{padding-bottom:1.25rem;}
+.side-card{border-radius:16px;}
+.hero{border-radius:26px;padding:2.7rem 3rem 2.5rem;
+  background:linear-gradient(118deg,#062c3f 0%,#0a465e 48%,#0f766e 105%);}
+.hero h1{font-size:2.9rem;letter-spacing:-.03em;}
+.hero p{font-size:1.05rem;line-height:1.7;}
+div[data-testid="stVerticalBlockBorderWrapper"]{border-radius:20px!important;
+  padding:.35rem .55rem;transition:box-shadow .18s ease,transform .18s ease;}
+div[data-testid="stVerticalBlockBorderWrapper"]:hover{
+  box-shadow:0 18px 36px -20px rgba(11,59,79,.35);}
+.stat-card,.step-card{border-radius:20px;padding:1.35rem 1.45rem;}
+.stat-card{position:relative;overflow:hidden;}
+.stat-card::before{content:"";position:absolute;left:0;top:0;right:0;height:4px;
+  background:linear-gradient(90deg,#0f766e,#2dd4bf);}
+.stat-card .num{font-size:2.25rem;letter-spacing:-.03em;}
+.step-card p{line-height:1.7;}
+.stButton>button{border-radius:13px;padding:.68rem 1.25rem;font-weight:700;
+  transition:transform .15s ease,box-shadow .15s ease,background .15s ease;}
+.stButton>button:hover{transform:translateY(-1px);}
+.stButton>button:not([kind="primary"]){background:#fff;border:1px solid #cfdde7;color:var(--navy);
+  box-shadow:0 6px 16px -12px rgba(11,59,79,.45);}
+.stButton>button:not([kind="primary"]):hover{border-color:#0f766e;color:#0b5e57;background:#f2fbf9;}
+input,textarea,div[data-baseweb="select"]>div{background:#fff!important;
+  border:1px solid #cfdde7!important;min-height:46px;}
+textarea{min-height:96px;}
+input::placeholder,textarea::placeholder{color:#93a7b8!important;}
+label[data-testid="stWidgetLabel"] p{font-size:.9rem;margin-bottom:.1rem;}
+div[data-testid="stExpander"]{border-radius:16px;background:#fff;overflow:hidden;}
+div[data-testid="stExpander"] summary{padding:.35rem .2rem;}
+div[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);
+  border-radius:18px;padding:1rem 1.2rem;box-shadow:var(--shadow);}
+.item-img,.match-img{border-radius:16px;}
+.empty-state{border-radius:22px;background:linear-gradient(180deg,#ffffff,#f4faf9);
+  padding:3rem 2rem;}
+.form-section{margin-top:1.5rem;}
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-thumb{background:#b9cfdb;border-radius:99px;border:2px solid #eef4f7;}
+::-webkit-scrollbar-track{background:transparent;}
+
+/* ---------- welcome v2: split premium panel ---------- */
+.welcome-wrap{max-width:1040px;margin:2.2rem auto 0;}
+.welcome-hero{position:relative;overflow:hidden;border-radius:30px;color:#fff;
+  background:linear-gradient(122deg,#052a3d 0%,#0a465e 46%,#0f766e 108%);
+  padding:3.1rem 3.4rem 2.7rem;box-shadow:0 34px 64px -28px rgba(6,42,61,.65);
+  margin-bottom:1.35rem;}
+.welcome-hero::after{content:"";position:absolute;right:-110px;top:-150px;width:420px;height:420px;
+  border-radius:50%;background:radial-gradient(circle,rgba(45,212,191,.42),transparent 65%);}
+.welcome-hero::before{content:"";position:absolute;right:190px;bottom:-210px;width:340px;height:340px;
+  border-radius:50%;border:52px solid rgba(255,255,255,.055);}
+.welcome-logo{display:flex;align-items:center;gap:.9rem;position:relative;z-index:1;}
+.welcome-logo .mark{width:56px;height:56px;border-radius:17px;flex:0 0 56px;
+  background:linear-gradient(135deg,#2dd4bf,#0ea5b7);display:flex;align-items:center;
+  justify-content:center;font-size:1.55rem;box-shadow:0 14px 28px -10px rgba(45,212,191,.8);}
+.welcome-logo .name{font-size:1.05rem;font-weight:800;letter-spacing:.02em;}
+.welcome-logo .sub{color:#a9d8dd;font-size:.82rem;margin-top:.1rem;}
+.welcome-hero h1{color:#fff;font-size:3.35rem;line-height:1.05;letter-spacing:-.035em;
+  margin:1.7rem 0 .8rem;position:relative;z-index:1;max-width:700px;}
+.welcome-hero h1 .accent{color:#5eead4;}
+.welcome-hero p{color:#d9edf1;font-size:1.08rem;line-height:1.75;max-width:680px;
+  margin:0;position:relative;z-index:1;}
+.welcome-stats{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.7rem;position:relative;z-index:1;}
+.welcome-stat{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);
+  border-radius:16px;padding:.85rem 1.15rem;min-width:128px;backdrop-filter:blur(6px);}
+.welcome-stat .n{font-size:1.55rem;font-weight:800;line-height:1;color:#fff;}
+.welcome-stat .t{color:#b7dbe2;font-size:.74rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;margin-top:.35rem;}
+.welcome-card{border:none;box-shadow:none;padding:.7rem .8rem .4rem;min-height:0;background:transparent;}
+.welcome-card .icon{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;
+  justify-content:center;font-size:1.45rem;margin-bottom:1rem;}
+.welcome-card.guest .icon{background:#e6f6f1;}
+.welcome-card.admin .icon{background:#fffaeb;}
+.welcome-card h3{font-size:1.32rem;letter-spacing:-.02em;margin:0 0 .45rem;}
+.welcome-card p{font-size:.96rem;line-height:1.7;margin:0;}
+.welcome-foot{text-align:center;color:#71879a;font-size:.88rem;margin-top:1.5rem;line-height:1.7;}
+@media (max-width:900px){
+  .welcome-hero{padding:2.1rem 1.6rem;} .welcome-hero h1{font-size:2.35rem;}
+  .welcome-card{min-height:0;} .block-container{padding:1rem 1rem 2.6rem;}
+}
+
 @media (max-width:900px){
   .hero{padding:1.7rem 1.4rem;} .hero h1{font-size:2rem;}
   .block-container{padding:1rem 1rem 2.5rem;}
@@ -605,8 +699,8 @@ def page_home(conn) -> None:
         "<h1>Lost something?<br/>Let <span class='accent'>AI</span> find its way back.</h1>"
         "<p>Report a lost or found item with a photograph. A convolutional "
         "neural network recognises it, K-nearest-neighbour matching ranks the "
-        "closest reports, and contact details are revealed only after a "
-        "verification question — so items return to their real owners.</p>"
+        "closest reports, and a private identifying detail keeps the "
+        "handover safe — so items return to their real owners.</p>"
         "<div class='hero-chips'><span class='hero-chip'>🧠 CNN image recognition</span>"
         "<span class='hero-chip'>🎯 Explainable match scores</span>"
         "<span class='hero-chip'>🔐 Privacy-safe handover</span></div></div>",
@@ -644,9 +738,9 @@ def page_home(conn) -> None:
         ("AI matching", "The CNN turns the photo into a 128-dimension "
          "embedding and KNN retrieves the visually closest reports of the "
          "opposite type, ranked with a transparent score breakdown."),
-        ("Safe handover", "Contact details stay hidden. The claimant must "
-         "answer the reporter's verification question before any phone "
-         "number or email is revealed."),
+        ("Safe handover", "Contact details stay private. A private "
+         "identifying detail (nishani) and a physical check at a public "
+         "place complete the handover safely."),
     ]
     cols = st.columns(3, gap="medium")
     for i, (col, (title, text)) in enumerate(zip(cols, steps), start=1):
@@ -1067,7 +1161,7 @@ def page_model() -> None:
          "unusual items fall back to the closest one, so the reporter can "
          "always correct the category."),
         ("Similarity ≠ ownership", "Visual similarity is not proof of "
-         "ownership — the verification question and a physical check "
+         "ownership — the private identifying detail and a physical check "
          "complete the handover."),
         ("Photo quality", "Training photographs come from public datasets, "
          "so very dark or blurry campus photos may match less reliably."),
@@ -1083,27 +1177,40 @@ def page_welcome(conn) -> None:
     """First screen: continue as guest, or log in as admin."""
     st.markdown(
         "<style>section[data-testid='stSidebar']{display:none!important;}"
-        ".block-container{max-width:980px;}</style>",
+        ".block-container{max-width:1120px;}</style>",
         unsafe_allow_html=True)
     stats = dbmod.stats(conn)
     st.markdown(
-        "<div class='welcome'><div class='hero'>"
-        "<span class='eyebrow'>AIR UNIVERSITY · KAMRA CAMPUS</span>"
-        "<h1>Lost &amp; Found <span style='color:#2dd4bf'>AI</span></h1>"
+        "<div class='welcome-wrap'><div class='welcome-hero'>"
+        "<div class='welcome-logo'><div class='mark'>🔎</div><div>"
+        "<div class='name'>Lost &amp; Found AI</div>"
+        "<div class='sub'>Air University · Kamra Campus</div></div></div>"
+        "<h1>Lost something?<br/>Let <span class='accent'>AI</span> find "
+        "its way back.</h1>"
         "<p>Report a lost or found item with a photograph. A convolutional "
         "neural network recognises it, K-nearest-neighbour matching ranks "
-        "the closest reports, and contact details are revealed only after "
-        "a verification question — so items return to their real owners.</p>"
+        "the closest reports, and a private identifying detail keeps the "
+        "handover safe — so items return to their real owners.</p>"
         "<div class='hero-chips'>"
         "<span class='hero-chip'>🧠 CNN image recognition</span>"
         "<span class='hero-chip'>🎯 Explainable match scores</span>"
         "<span class='hero-chip'>🔐 Privacy-safe handover</span></div>"
-        "</div></div>", unsafe_allow_html=True)
+        "<div class='welcome-stats'>"
+        f"<div class='welcome-stat'><div class='n'>{stats['open_lost']}</div>"
+        "<div class='t'>Open lost</div></div>"
+        f"<div class='welcome-stat'><div class='n'>{stats['open_found']}</div>"
+        "<div class='t'>Open found</div></div>"
+        f"<div class='welcome-stat'><div class='n'>{stats['resolved']}</div>"
+        "<div class='t'>Reunited</div></div>"
+        "<div class='welcome-stat'><div class='n'>10</div>"
+        "<div class='t'>AI categories</div></div>"
+        "</div></div></div>", unsafe_allow_html=True)
 
     left, right = st.columns(2, gap="large")
-    with left:
+    with left, st.container(border=True):
         st.markdown(
-            "<div class='welcome-card'><h3>👋 Continue as Guest</h3>"
+            "<div class='welcome-card guest'><div class='icon'>👋</div>"
+            "<h3>Continue as Guest</h3>"
             "<p>No sign-in needed. Report a lost or found item, search "
             "matches by photograph, and browse the board. This is the "
             "normal way students use the system.</p></div>",
@@ -1113,12 +1220,13 @@ def page_welcome(conn) -> None:
             st.session_state["is_admin"] = False
             st.session_state["page"] = "Home"
             st.rerun()
-    with right:
+    with right, st.container(border=True):
         st.markdown(
-            "<div class='welcome-card'><h3>🛡️ Login as Admin</h3>"
+            "<div class='welcome-card admin'><div class='icon'>🛡️</div>"
+            "<h3>Login as Admin</h3>"
             "<p>For the campus lost &amp; found office only. Manage "
-            "categories, review every report, remove fake listings and "
-            "see board statistics.</p></div>",
+            "categories and locations, review claims and every report, "
+            "and remove fake listings.</p></div>",
             unsafe_allow_html=True)
         with st.form("admin_login"):
             password = st.text_input("Admin password", type="password",
@@ -1135,11 +1243,9 @@ def page_welcome(conn) -> None:
                 st.error("Wrong admin password. Students should use "
                          "“Continue as Guest” — no password needed there.")
     st.markdown(
-        f"<p style='text-align:center;color:#5b7186;margin-top:1.4rem'>"
-        f"Live board: <b>{stats['open_lost']}</b> lost · "
-        f"<b>{stats['open_found']}</b> found · "
-        f"<b>{stats['resolved']}</b> reunited · "
-        f"Wasif Ali (245187) · Haseeb Shah (245391) · BSCS-F24B</p>",
+        "<p class='welcome-foot'>Artificial Intelligence CCA Project · "
+        "Wasif Ali (245187) · Haseeb Shah (245391) · BSCS-F24B<br/>"
+        "Instructor: Mustajab Hussain · Air University, Kamra Campus</p>",
         unsafe_allow_html=True)
 
 
