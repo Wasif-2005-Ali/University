@@ -48,11 +48,16 @@ LOCATIONS = ["Main Library", "CS Block", "Cafeteria", "Auditorium",
              "Sports Complex", "Parking Area", "Admin Block",
              "Lecture Hall 3", "Hostel Gate", "Other"]
 
+# Normal students get a simple menu. Browse Reports and Model & Evaluation
+# are office/technical pages, so they live in the admin menu only.
 PAGES = [
     ("Home", ":material/home:"),
     ("Report Lost Item", ":material/search:"),
     ("Report Found Item", ":material/inventory_2:"),
     ("Find Matches", ":material/auto_awesome:"),
+]
+ADMIN_PAGES = [
+    ("Admin Panel", ":material/admin_panel_settings:"),
     ("Browse Reports", ":material/grid_view:"),
     ("Model & Evaluation", ":material/analytics:"),
 ]
@@ -322,6 +327,16 @@ div[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);
 ::-webkit-scrollbar-thumb{background:#b9cfdb;border-radius:99px;border:2px solid #eef4f7;}
 ::-webkit-scrollbar-track{background:transparent;}
 
+
+/* ---------- clean UI v3 ---------- */
+section[data-testid="stSidebar"]{min-width:272px;max-width:272px;}
+.hero{padding:2.25rem 2.6rem 2.05rem;border-radius:24px;}
+.hero h1{font-size:2.55rem;}
+.page-head h1{font-size:1.85rem;}
+.section-title{font-size:1.2rem;margin-top:1.45rem;}
+.stat-card,.step-card{padding:1.2rem 1.3rem;}
+div[data-testid="stVerticalBlock"]{gap:.75rem;}
+
 /* ---------- welcome v2: split premium panel ---------- */
 .welcome-wrap{max-width:1040px;margin:2.2rem auto 0;}
 .welcome-hero{position:relative;overflow:hidden;border-radius:30px;color:#fff;
@@ -453,23 +468,51 @@ def ai_result_card(analysis: dict) -> None:
 
 
 # ------------------------------------------------------------------ data
+@st.cache_resource(show_spinner=False)
+def _connect_once(database_url: str):
+    """One shared connection for the whole app process.
+
+    Opening a fresh cloud-database connection (and re-running schema
+    checks) on every click was what made navigation feel slow.
+    """
+    return dbmod.connect(DB_PATH, database_url=database_url or None)
+
+
 def get_conn():
     DATA_DIR.mkdir(exist_ok=True)
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    # Permanent cloud database (Neon PostgreSQL) when DATABASE_URL is set
-    # in Streamlit secrets; local SQLite file otherwise. The board starts
-    # empty: no sample/dummy listings are seeded.
     database_url = ""
     try:
         database_url = str(st.secrets.get("DATABASE_URL", ""))
     except Exception:
         database_url = ""
-    return dbmod.connect(DB_PATH, database_url=database_url or None)
+    return _connect_once(database_url)
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def cached_stats() -> dict:
+    return dbmod.stats(get_conn())
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_categories(only_active: bool = True) -> list[dict]:
+    return dbmod.list_categories(get_conn(), only_active=only_active)
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_locations(only_active: bool = True) -> list[str]:
+    return dbmod.list_locations(get_conn(), only_active=only_active)
+
+
+def clear_caches() -> None:
+    cached_stats.clear()
+    cached_categories.clear()
+    cached_locations.clear()
 
 
 def category_options(conn) -> tuple[list[str], dict[str, str]]:
     """Active categories as slugs + grouped display labels."""
-    cats = dbmod.list_categories(conn)
+    cats = cached_categories()
     labels = {c["slug"]: f"{c['group_name']} — {c['name']}" for c in cats}
     return [c["slug"] for c in cats], labels
 
@@ -615,6 +658,7 @@ def manage_form(conn, item: dict) -> None:
         if submitted:
             if dbmod.manage_code_ok(conn, item["id"], code.strip()):
                 dbmod.mark_resolved(conn, item["id"])
+                clear_caches()
                 st.success("Marked as reunited. Thank you!")
                 st.rerun()
             else:
@@ -693,7 +737,7 @@ def report_grid(conn, items: list[dict]) -> None:
 
 # ------------------------------------------------------------------ pages
 def page_home(conn) -> None:
-    stats = dbmod.stats(conn)
+    stats = cached_stats()
     st.markdown(
         "<div class='hero'><span class='eyebrow'>Air University · Kamra Campus</span>"
         "<h1>Lost something?<br/>Let <span class='accent'>AI</span> find its way back.</h1>"
@@ -776,8 +820,9 @@ def page_home(conn) -> None:
     else:
         report_grid(conn, items)
         st.markdown("<div style='height:.4rem'></div>", unsafe_allow_html=True)
-        st.button("Browse all reports", icon=":material/grid_view:",
-                  on_click=go_to, args=("Browse Reports",))
+        if st.session_state.get("is_admin"):
+            st.button("Browse all reports", icon=":material/grid_view:",
+                      on_click=go_to, args=("Browse Reports",))
 
 
 def page_report(conn, report_type: str) -> None:
@@ -845,7 +890,7 @@ def page_report(conn, report_type: str) -> None:
                         help="It will be added to the category list so "
                              "matching and search work for it too.")
                 location = c2.selectbox(
-                    "Location *", dbmod.list_locations(conn),
+                    "Location *", cached_locations(),
                     help="Pick where it was lost/found, or choose Other "
                          "and write your own place.")
                 custom_location = ""
@@ -950,6 +995,7 @@ def page_report(conn, report_type: str) -> None:
         manage_code = f"{random.randint(0, 999999):06d}"
         item["manage_code"] = manage_code
         item_id = dbmod.add_item(conn, item, embedding=analysis["embedding"])
+        clear_caches()
         st.markdown(
             f"<div class='success-card'><h3>✅ Report #{item_id} saved</h3>"
             f"<p>Your {report_type} report is now open. Here are the closest "
@@ -984,7 +1030,7 @@ def page_match(conn) -> None:
                 type=["jpg", "jpeg", "png"], key="match_upload")
             location = st.selectbox(
                 "Location (optional — improves ranking)",
-                ["Any location"] + [loc for loc in dbmod.list_locations(conn)
+                ["Any location"] + [loc for loc in cached_locations()
                                     if loc != "Other"])
             query_date = st.date_input("Date (optional)",
                                        value=date.today(),
@@ -995,7 +1041,7 @@ def page_match(conn) -> None:
 
     with right:
         if uploaded is None:
-            if dbmod.stats(conn)["total"] == 0:
+            if cached_stats()["total"] == 0:
                 empty_state("📭", "No reports to match against yet",
                             "The board is currently empty, so there is "
                             "nothing to match a photograph against. "
@@ -1050,7 +1096,7 @@ def page_browse(conn) -> None:
                 f"<b>{len(items)}</b> open report(s) found</p>",
                 unsafe_allow_html=True)
     if not items:
-        if dbmod.stats(conn)["total"] == 0:
+        if cached_stats()["total"] == 0:
             empty_state("📭", "No reports yet",
                         "Nobody has reported an item so far. Reports "
                         "submitted by users will appear here — be the "
@@ -1179,7 +1225,7 @@ def page_welcome(conn) -> None:
         "<style>section[data-testid='stSidebar']{display:none!important;}"
         ".block-container{max-width:1120px;}</style>",
         unsafe_allow_html=True)
-    stats = dbmod.stats(conn)
+    stats = cached_stats()
     st.markdown(
         "<div class='welcome-wrap'><div class='welcome-hero'>"
         "<div class='welcome-logo'><div class='mark'>🔎</div><div>"
@@ -1258,7 +1304,7 @@ def page_admin(conn) -> None:
         "Manage categories, reports and the board",
         "Only the admin sees this page. Category changes appear "
         "immediately in the report form and browse filters.")
-    stats = dbmod.stats(conn)
+    stats = cached_stats()
     cols = st.columns(4)
     for col, label, value in zip(
             cols,
@@ -1281,13 +1327,14 @@ def page_admin(conn) -> None:
         if st.form_submit_button("Add category", type="primary"):
             if new_name.strip():
                 dbmod.add_category(conn, new_name, new_group)
+                clear_caches()
                 st.success(f"Category “{new_name.strip().title()}” added "
                            f"under {new_group}.")
                 st.rerun()
             else:
                 st.error("Write a category name first.")
 
-    cats = dbmod.list_categories(conn, only_active=False)
+    cats = cached_categories(only_active=False)
     counts = {r["category"]: r for r in dbmod.category_counts(conn)}
     for cat in cats:
         with st.expander(
@@ -1306,6 +1353,7 @@ def page_admin(conn) -> None:
                     st.caption("CNN auto-recognises this category from a photo.")
                 if st.form_submit_button("Save"):
                     dbmod.update_category(conn, cat["slug"], name, group, active)
+                    clear_caches()
                     st.success("Category updated.")
                     st.rerun()
 
@@ -1321,12 +1369,13 @@ def page_admin(conn) -> None:
         if l2.form_submit_button("Add location", type="primary"):
             if new_location.strip():
                 dbmod.add_location(conn, new_location)
+                clear_caches()
                 st.success(f"Location “{new_location.strip().title()}” added.")
                 st.rerun()
             else:
                 st.error("Write a location name first.")
-    ensure = dbmod.list_locations(conn, only_active=False)
-    active_names = set(dbmod.list_locations(conn))
+    ensure = cached_locations(only_active=False)
+    active_names = set(cached_locations())
     for loc in ensure:
         with st.expander(loc + ("" if loc in active_names else "  (disabled)")):
             with st.form(f"edit_loc_{dbmod.slugify(loc)}"):
@@ -1335,6 +1384,7 @@ def page_admin(conn) -> None:
                 loc_active = e2.checkbox("Active", value=loc in active_names)
                 if st.form_submit_button("Save"):
                     dbmod.update_location(conn, loc, renamed, loc_active)
+                    clear_caches()
                     st.success("Location updated.")
                     st.rerun()
 
@@ -1372,15 +1422,17 @@ def page_admin(conn) -> None:
             if item["status"] == "open":
                 if b.button("Mark resolved", key=f"adm_res_{item['id']}"):
                     dbmod.mark_resolved(conn, item["id"])
+                    clear_caches()
                     st.rerun()
             if c.button("Delete", key=f"adm_del_{item['id']}"):
                 dbmod.delete_item(conn, item["id"])
+                clear_caches()
                 st.rerun()
 
 
 # ------------------------------------------------------------------ shell
 def sidebar(conn) -> str:
-    stats = dbmod.stats(conn)
+    stats = cached_stats()
     with st.sidebar:
         st.markdown(
             "<div class='brand'><div class='brand-mark'>"
@@ -1394,7 +1446,7 @@ def sidebar(conn) -> str:
         current = st.session_state.get("page", "Home")
         nav_pages = list(PAGES)
         if st.session_state.get("is_admin"):
-            nav_pages.append(("Admin Panel", ":material/admin_panel_settings:"))
+            nav_pages += ADMIN_PAGES
         for name, icon in nav_pages:
             st.button(name, icon=icon, width="stretch",
                       type="primary" if name == current else "secondary",
@@ -1443,10 +1495,12 @@ def main() -> None:
         page_report(conn, "found")
     elif page == "Find Matches":
         page_match(conn)
-    elif page == "Browse Reports":
+    elif page == "Browse Reports" and st.session_state.get("is_admin"):
         page_browse(conn)
-    else:
+    elif page == "Model & Evaluation" and st.session_state.get("is_admin"):
         page_model()
+    else:
+        page_home(conn)
     st.markdown(
         "<div class='footer'><span>Lost &amp; Found AI — CNN + KNN campus "
         "item recovery</span><span>Wasif Ali · Haseeb Shah · Air University "
