@@ -986,103 +986,122 @@ def page_report(conn, report_type: str) -> None:
                             "The AI matching engine works from the photo, "
                             "so a report needs one.")
 
+    _show_form = st.session_state.get(f"show_form_{report_type}_{_ver}", False)
+    submitted = False
     with right:
-        with st.container(border=True):
-            st.markdown("<div class='form-section'>2 · Item details</div>",
+        if analysis is not None and not _show_form:
+            st.markdown("<div class='form-section'>2 · Pehle matches dekho — "
+                        "shayad item pehle se board par ho</div>",
                         unsafe_allow_html=True)
-            with st.form(f"report_{report_type}", clear_on_submit=True):
-                title = st.text_input(
-                    "Title *", placeholder="e.g. Black leather wallet")
-                c1, c2 = st.columns(2)
-                cat_slugs, cat_labels = category_options(conn)
-                default_idx = (cat_slugs.index(analysis["category"])
-                               if analysis and analysis["category"] in cat_slugs else 0)
-                category = c1.selectbox(
-                    "Category *", cat_slugs, index=default_idx,
-                    format_func=lambda c: cat_labels.get(c, cat_name(c)),
-                    key=f"cat_{report_type}_"
-                        f"{analysis['category'] if analysis else 'none'}",
-                    help="Grouped categories: Electronics & Gadgets, "
-                         "Stationery, Clothing, Bags & Accessories, "
-                         "Documents & Cards, Other. Pre-filled by the CNN "
-                         "when you upload a photo; correct it if needed.")
-                custom_category = ""
-                if category == "other":
-                    custom_category = st.text_input(
-                        "Write your own category *",
-                        placeholder="e.g. Charger, Glasses, Calculator, Jacket",
-                        help="It will be added to the category list so "
-                             "matching and search work for it too.")
-                location = c2.selectbox(
-                    "Location *", cached_locations(),
-                    help="Pick where it was lost/found, or choose Other "
-                         "and write your own place.")
-                custom_location = ""
-                if location == "Other":
-                    custom_location = st.text_input(
-                        "Write the location *",
-                        placeholder="e.g. Cafe, Parking, Library, Sports Complex",
-                        help="It will be added to the location list for "
-                             "future reports too.")
-                item_date = st.date_input(
-                    "Date it was " + ("lost" if lost else "found") + " *",
-                    value=date.today(), max_value=date.today())
-                description = st.text_area(
-                    "Description",
-                    placeholder="Colour, brand, size, distinguishing marks…",
-                    help="Never write card numbers, passwords or other "
-                         "secrets here — this text is public.")
-                st.markdown("<div class='form-section'>3 · Contact &amp; privacy</div>",
+            st.caption("Agar in mein tumhara item hai to wahi select karke "
+                       "contact kar lo — report bananay ki zaroorat nahi. "
+                       "Agar nahi hai to neeche button se report add kar do.")
+            _q = {"category": analysis["category"], "location": "",
+                  "item_date": date.today().isoformat()}
+            show_matches(_q, analysis["embedding"], conn,
+                         "found" if lost else "lost")
+            if st.button("❌ In results mein mera item nahi hai — "
+                         "report add karo", type="primary",
+                         width="stretch", key=f"add_report_{report_type}"):
+                st.session_state[f"show_form_{report_type}_{_ver}"] = True
+                st.rerun()
+        else:
+            with st.container(border=True):
+                st.markdown("<div class='form-section'>2 · Item details</div>",
                             unsafe_allow_html=True)
-                st.markdown(
-                    "<div class='privacy-note'>🔐 Your contact details are "
-                    "<b>never shown publicly</b>. "
-                    + ("A finder who leaves their own name and contact can "
-                       "see them, so they can call you directly.</div>"
-                       if lost else
-                       "The owner sees them after answering your private "
-                       "detail question — close answers are accepted.</div>"),
-                    unsafe_allow_html=True)
-                c3, c4 = st.columns(2)
-                contact_name = c3.text_input("Your name *",
-                                             placeholder="e.g. Ali Raza")
-                contact_info = c4.text_input(
-                    "Phone or email *", placeholder="03xx-xxxxxxx")
-                question = ""
-                answer = ""
-                private_mark = ""
-                contact_public = False
-                if lost:
-                    private_mark = st.text_input(
-                        "Private identifying mark / nishani (optional)",
-                        placeholder="e.g. small scratch on the back, blue "
-                                    "sticker inside",
-                        help="Only you and the admin can see this — it is "
-                             "never shown publicly. It helps prove the item "
-                             "is yours at handover.")
-                else:
-                    visibility = st.radio(
-                        "Your contact visibility",
-                        ["🔐 Private — reveal only after a valid answer",
-                         "🌐 Public — anyone can see my contact"],
-                        help="Private is safer: the owner must answer your "
-                             "private detail question first. Public shows "
-                             "your name and phone/email on the report card "
-                             "for everyone.")
-                    contact_public = visibility.startswith("🌐")
-                    question = st.text_input(
-                        "Private detail question (recommended)",
-                        placeholder="e.g. What colour is the keychain "
-                                    "attached to it?",
-                        help="Ask something only the real owner would know. "
-                             "Leave blank if you want direct contact.")
-                    answer = st.text_input(
-                        "Expected answer",
-                        placeholder="e.g. black",
-                        help="Close answers are accepted (dark black, kala "
-                             "etc.). Never shown publicly.")
-                submitted = st.form_submit_button(
-                    f"Submit {report_type} report and find matches")
+                with st.form(f"report_{report_type}", clear_on_submit=True):
+                    title = st.text_input(
+                        "Title *", placeholder="e.g. Black leather wallet")
+                    c1, c2 = st.columns(2)
+                    cat_slugs, cat_labels = category_options(conn)
+                    default_idx = (cat_slugs.index(analysis["category"])
+                                   if analysis and analysis["category"] in cat_slugs else 0)
+                    category = c1.selectbox(
+                        "Category *", cat_slugs, index=default_idx,
+                        format_func=lambda c: cat_labels.get(c, cat_name(c)),
+                        key=f"cat_{report_type}_"
+                            f"{analysis['category'] if analysis else 'none'}",
+                        help="Grouped categories: Electronics & Gadgets, "
+                             "Stationery, Clothing, Bags & Accessories, "
+                             "Documents & Cards, Other. Pre-filled by the CNN "
+                             "when you upload a photo; correct it if needed.")
+                    custom_category = ""
+                    if category == "other":
+                        custom_category = st.text_input(
+                            "Write your own category *",
+                            placeholder="e.g. Charger, Glasses, Calculator, Jacket",
+                            help="It will be added to the category list so "
+                                 "matching and search work for it too.")
+                    location = c2.selectbox(
+                        "Location *", cached_locations(),
+                        help="Pick where it was lost/found, or choose Other "
+                             "and write your own place.")
+                    custom_location = ""
+                    if location == "Other":
+                        custom_location = st.text_input(
+                            "Write the location *",
+                            placeholder="e.g. Cafe, Parking, Library, Sports Complex",
+                            help="It will be added to the location list for "
+                                 "future reports too.")
+                    item_date = st.date_input(
+                        "Date it was " + ("lost" if lost else "found") + " *",
+                        value=date.today(), max_value=date.today())
+                    description = st.text_area(
+                        "Description",
+                        placeholder="Colour, brand, size, distinguishing marks…",
+                        help="Never write card numbers, passwords or other "
+                             "secrets here — this text is public.")
+                    st.markdown("<div class='form-section'>3 · Contact &amp; privacy</div>",
+                                unsafe_allow_html=True)
+                    st.markdown(
+                        "<div class='privacy-note'>🔐 Your contact details are "
+                        "<b>never shown publicly</b>. "
+                        + ("A finder who leaves their own name and contact can "
+                           "see them, so they can call you directly.</div>"
+                           if lost else
+                           "The owner sees them after answering your private "
+                           "detail question — close answers are accepted.</div>"),
+                        unsafe_allow_html=True)
+                    c3, c4 = st.columns(2)
+                    contact_name = c3.text_input("Your name *",
+                                                 placeholder="e.g. Ali Raza")
+                    contact_info = c4.text_input(
+                        "Phone or email *", placeholder="03xx-xxxxxxx")
+                    question = ""
+                    answer = ""
+                    private_mark = ""
+                    contact_public = False
+                    if lost:
+                        private_mark = st.text_input(
+                            "Private identifying mark / nishani (optional)",
+                            placeholder="e.g. small scratch on the back, blue "
+                                        "sticker inside",
+                            help="Only you and the admin can see this — it is "
+                                 "never shown publicly. It helps prove the item "
+                                 "is yours at handover.")
+                    else:
+                        visibility = st.radio(
+                            "Your contact visibility",
+                            ["🔐 Private — reveal only after a valid answer",
+                             "🌐 Public — anyone can see my contact"],
+                            help="Private is safer: the owner must answer your "
+                                 "private detail question first. Public shows "
+                                 "your name and phone/email on the report card "
+                                 "for everyone.")
+                        contact_public = visibility.startswith("🌐")
+                        question = st.text_input(
+                            "Private detail question (recommended)",
+                            placeholder="e.g. What colour is the keychain "
+                                        "attached to it?",
+                            help="Ask something only the real owner would know. "
+                                 "Leave blank if you want direct contact.")
+                        answer = st.text_input(
+                            "Expected answer",
+                            placeholder="e.g. black",
+                            help="Close answers are accepted (dark black, kala "
+                                 "etc.). Never shown publicly.")
+                    submitted = st.form_submit_button(
+                        f"Submit {report_type} report and find matches")
 
     if submitted:
         errors = []
