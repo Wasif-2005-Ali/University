@@ -502,6 +502,22 @@ div[data-testid="stVerticalBlock"]{gap:.75rem;}
   .block-container{padding-top:3.4rem!important;}
 }
 
+/* mobile floating menu button, sidebar hidden until tapped */
+@media (max-width:768px){
+  [data-testid="stSidebarCollapsedControl"],
+  [data-testid="stExpandSidebarButton"]{
+    top:auto!important;left:auto!important;bottom:1.1rem!important;right:1.1rem!important;
+    width:56px!important;height:56px!important;border-radius:50%!important;
+    background:linear-gradient(135deg,#0f766e,#0ea5b7)!important;
+    box-shadow:0 14px 30px -8px rgba(6,42,61,.6)!important;}
+  [data-testid="stSidebarCollapsedControl"] svg,
+  [data-testid="stExpandSidebarButton"] svg{display:none!important;}
+  [data-testid="stSidebarCollapsedControl"]::after,
+  [data-testid="stExpandSidebarButton"]::after{
+    content:"☰";color:#fff;font-size:1.45rem;font-weight:800;line-height:1;}
+  .block-container{padding-top:.8rem!important;}
+}
+
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
