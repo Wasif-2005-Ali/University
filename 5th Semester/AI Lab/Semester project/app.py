@@ -65,7 +65,7 @@ ADMIN_PAGES = [
 st.set_page_config(page_title="Lost & Found AI",
                    page_icon=":material/search:",
                    layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")
 
 # ------------------------------------------------------------------ design
 CSS = """
@@ -465,6 +465,41 @@ div[data-testid="stVerticalBlock"]{gap:.75rem;}
   .wl-foot{font-size:.76rem;margin-top:1.2rem;}
   .wl-panel-head h2{font-size:1.35rem;}
   .wl-panel-head p{font-size:.9rem;}
+}
+
+/* mobile drawer v2 */
+@media (max-width:768px){
+  section[data-testid="stSidebar"]{min-width:208px!important;max-width:208px!important;width:208px!important;}
+  section[data-testid="stSidebar"] .block-container{padding:.55rem .65rem!important;}
+  div[data-testid="stSidebarUserContent"]{padding:.55rem .65rem!important;}
+  .brand-name{font-size:.92rem!important;white-space:normal!important;line-height:1.2;}
+  .brand-sub{font-size:.72rem!important;line-height:1.35;}
+  .nav-label{margin:.15rem .2rem .7rem!important;font-size:.68rem;}
+  section[data-testid="stSidebar"] .stButton button{font-size:.86rem!important;padding:.5rem .6rem!important;}
+  .brand{gap:.6rem!important;}
+  .brand-mark{width:38px!important;height:38px!important;flex-basis:38px!important;border-radius:11px!important;}
+  .side-card{padding:.75rem .8rem!important;margin-top:.7rem!important;font-size:.8rem!important;line-height:1.5!important;}
+  .side-card b{font-size:.86rem!important;}
+  .side-stats{gap:.4rem!important;}
+  .side-stat{padding:.45rem .2rem!important;}
+  .side-stat .n{font-size:1.1rem!important;}
+  .side-stat .t{font-size:.58rem!important;}
+  .hero h1{font-size:1.5rem;}
+  .stat-card .num{font-size:1.5rem!important;}
+}
+
+/* mobile hamburger: sidebar closed, 3-line button opens it */
+@media (max-width:768px){
+  [data-testid="stSidebarCollapsedControl"],
+  [data-testid="stExpandSidebarButton"]{
+    display:flex!important;position:fixed!important;top:.55rem;left:.55rem;z-index:1000001;
+    width:42px;height:42px;border-radius:12px;align-items:center;justify-content:center;
+    background:#0b3b4f!important;color:#fff!important;
+    box-shadow:0 8px 20px -6px rgba(6,42,61,.55);}
+  [data-testid="stSidebarCollapsedControl"] svg,
+  [data-testid="stExpandSidebarButton"] svg{color:#fff!important;fill:#fff!important;}
+  [data-testid="stSidebarCollapseButton"]{display:flex!important;color:#fff!important;}
+  .block-container{padding-top:3.4rem!important;}
 }
 
 </style>
