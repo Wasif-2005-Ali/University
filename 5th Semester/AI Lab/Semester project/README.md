@@ -142,4 +142,8 @@ identifying mark (nishani, never shown publicly) and a finder who leaves
 their own contact sees the owner's contact directly. Found reports may set
 a private detail question; close answers are accepted (dark black / kala
 for black), failed claims are saved for the admin, and every reporter gets
-a 6-digit manage code to mark their report reunited.
+a 6-digit manage code to mark their report reunited. If the code is
+forgotten, the reporter can instead enter the phone/email given in the
+report. The finder chooses whether their contact is public on the report
+card or private, revealed only after a valid answer. The admin can delete
+any report from its card or from the Admin Panel.
