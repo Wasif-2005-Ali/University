@@ -1459,7 +1459,7 @@ def page_model() -> None:
 
     st.markdown("<div class='section-title'>Per-category results</div>"
                 "<p class='section-sub'>Precision, recall and F1 for each "
-                "of the ten item categories on the unseen test set.</p>",
+                "of the eleven item categories on the unseen test set.</p>",
                 unsafe_allow_html=True)
     with st.container(border=True):
         st.dataframe(
@@ -1618,7 +1618,7 @@ def page_admin(conn) -> None:
                 unsafe_allow_html=True)
     st.caption("Main groups: Electronics & Gadgets, Stationery, Clothing, "
                "Bags & Accessories, Documents & Cards, Other. The CNN "
-               "auto-recognises its 10 trained categories; admin-added "
+               "auto-recognises its 11 trained categories; admin-added "
                "categories are selected manually and still match by photo.")
     with st.form("add_category", clear_on_submit=True):
         c1, c2 = st.columns([1.4, 1])
