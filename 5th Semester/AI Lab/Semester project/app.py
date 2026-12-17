@@ -518,6 +518,42 @@ div[data-testid="stVerticalBlock"]{gap:.75rem;}
   .block-container{padding-top:.8rem!important;}
 }
 
+/* mobile floating menu fix: the rules above pin the sidebar open and hide
+   the toolbar that contains Streamlit's expand button, so on phones the
+   sidebar covered the screen and no floating button ever appeared.
+   Mobile only -- desktop keeps the pinned sidebar exactly as before. */
+@media (max-width:768px){
+  /* collapsed sidebar fully off screen, content gets the whole width */
+  section[data-testid="stSidebar"][data-collapsed="true"]{display:none!important;}
+  /* open sidebar floats over the content like a drawer */
+  section[data-testid="stSidebar"][data-collapsed="false"]{
+    position:fixed!important;top:0;left:0;height:100dvh;z-index:1000000;
+    box-shadow:24px 0 48px -18px rgba(6,42,61,.55);}
+  /* the expand button lives in the header/toolbar, which is hidden above;
+     bring back only that button, as the round floating menu button */
+  header[data-testid="stHeader"]{display:block!important;height:0!important;
+    min-height:0!important;background:transparent!important;pointer-events:none;}
+  [data-testid="stToolbar"]{display:block!important;background:transparent!important;}
+  [data-testid="stToolbarActions"],[data-testid="stAppDeployButton"],
+  [data-testid="stMainMenu"]{display:none!important;}
+  [data-testid="stExpandSidebarButton"]{
+    display:flex!important;position:fixed!important;top:auto!important;left:auto!important;
+    bottom:1.1rem!important;right:1.1rem!important;width:56px!important;height:56px!important;
+    min-width:56px!important;border-radius:50%!important;pointer-events:auto!important;
+    align-items:center!important;justify-content:center!important;
+    background:linear-gradient(135deg,#0f766e,#0ea5b7)!important;color:#fff!important;
+    box-shadow:0 14px 30px -8px rgba(6,42,61,.6)!important;z-index:1000001!important;}
+  [data-testid="stExpandSidebarButton"] *{display:none!important;}
+  [data-testid="stExpandSidebarButton"]::after{
+    content:"☰";color:#fff;font-size:1.45rem;font-weight:800;line-height:1;}
+  /* close button inside the open drawer */
+  div[data-testid="stSidebarHeader"]{display:flex!important;height:auto!important;
+    justify-content:flex-end!important;padding:.35rem .35rem 0!important;}
+  [data-testid="stSidebarCollapseButton"]{display:flex!important;color:#fff!important;
+    width:38px;height:38px;border-radius:11px;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.12)!important;}
+}
+
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
