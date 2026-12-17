@@ -435,6 +435,38 @@ div[data-testid="stVerticalBlock"]{gap:.75rem;}
   .hero{padding:1.7rem 1.4rem;} .hero h1{font-size:2rem;}
   .block-container{padding:1rem 1rem 2.5rem;}
 }
+/* ---------- mobile only (PC unchanged) ---------- */
+@media (max-width:768px){
+  .block-container{padding:.8rem .8rem 2.2rem!important;max-width:100vw;}
+  section[data-testid="stSidebar"]{min-width:240px!important;max-width:240px!important;width:240px!important;}
+  section[data-testid="stSidebar"] .stButton button{font-size:.9rem;padding:.55rem .7rem;}
+  .brand-name{font-size:1rem;}
+  .brand-sub{font-size:.76rem;}
+  .hero{padding:1.25rem 1.1rem;border-radius:18px;}
+  .hero h1{font-size:1.65rem;line-height:1.15;}
+  .hero p{font-size:.92rem;line-height:1.55;}
+  .page-head h1{font-size:1.45rem;}
+  .page-head p{font-size:.92rem;}
+  .section-title{font-size:1.05rem;margin-top:1.1rem;}
+  .stat-card,.step-card{padding:.95rem 1rem;}
+  .wl-brand{margin-bottom:1.1rem;}
+  .wl-brand .mark{width:42px;height:42px;flex-basis:42px;border-radius:13px;font-size:1.15rem;}
+  .wl-brand .name{font-size:.98rem;}
+  .wl-brand .sub{font-size:.76rem;}
+  .wl-eyebrow{font-size:.64rem;padding:.28rem .7rem;}
+  .wl-h1{font-size:1.95rem;line-height:1.12;margin:.8rem 0 .7rem;}
+  .wl-p{font-size:.94rem;line-height:1.6;}
+  .wl-feats{margin-top:1.1rem;gap:.6rem;}
+  .wl-feat{font-size:.88rem;line-height:1.5;}
+  .wl-feat .tick{width:22px;height:22px;flex-basis:22px;font-size:.7rem;}
+  .wl-stats{gap:1.2rem;margin-top:1.4rem;padding-top:1rem;}
+  .wl-stat .n{font-size:1.45rem;}
+  .wl-stat .t{font-size:.66rem;}
+  .wl-foot{font-size:.76rem;margin-top:1.2rem;}
+  .wl-panel-head h2{font-size:1.35rem;}
+  .wl-panel-head p{font-size:.9rem;}
+}
+
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
