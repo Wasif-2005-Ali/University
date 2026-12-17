@@ -896,7 +896,7 @@ def page_home(conn) -> None:
          "embedding and KNN retrieves the visually closest reports of the "
          "opposite type, ranked with a transparent score breakdown."),
         ("Safe handover", "Contact details stay private. A private "
-         "identifying detail (nishani) and a physical check at a public "
+         "identifying detail and a physical check at a public "
          "place complete the handover safely."),
     ]
     cols = st.columns(3, gap="medium")
@@ -990,18 +990,19 @@ def page_report(conn, report_type: str) -> None:
     submitted = False
     with right:
         if analysis is not None and not _show_form:
-            st.markdown("<div class='form-section'>2 · Pehle matches dekho — "
-                        "shayad item pehle se board par ho</div>",
+            st.markdown("<div class='form-section'>2 · Check the matches first — "
+                        "your item may already be on the board</div>",
                         unsafe_allow_html=True)
-            st.caption("Agar in mein tumhara item hai to wahi select karke "
-                       "contact kar lo — report bananay ki zaroorat nahi. "
-                       "Agar nahi hai to neeche button se report add kar do.")
+            st.caption("If your item is among these matches, select it and "
+                       "contact the reporter — there is no need to create "
+                       "a report. If it is not here, add your report with "
+                       "the button below.")
             _q = {"category": analysis["category"], "location": "",
                   "item_date": date.today().isoformat()}
             show_matches(_q, analysis["embedding"], conn,
                          "found" if lost else "lost")
-            if st.button("❌ In results mein mera item nahi hai — "
-                         "report add karo", type="primary",
+            if st.button("❌ My item is not in these results — "
+                         "add my report", type="primary",
                          width="stretch", key=f"add_report_{report_type}"):
                 st.session_state[f"show_form_{report_type}_{_ver}"] = True
                 st.rerun()
@@ -1073,7 +1074,7 @@ def page_report(conn, report_type: str) -> None:
                     contact_public = False
                     if lost:
                         private_mark = st.text_input(
-                            "Private identifying mark / nishani (optional)",
+                            "Private identifying mark (optional)",
                             placeholder="e.g. small scratch on the back, blue "
                                         "sticker inside",
                             help="Only you and the admin can see this — it is "
@@ -1427,7 +1428,7 @@ def page_welcome(conn) -> None:
             "exactly why it matched.</div></div>"
             "<div class='wl-feat'><div class='tick'>✓</div><div>"
             "<b>Privacy-safe handover</b> — a private identifying detail "
-            "(nishani) protects the real owner.</div></div>"
+            "protects the real owner.</div></div>"
             "</div>"
             "<div class='wl-stats'>"
             f"<div class='wl-stat'><div class='n'>{stats['open_lost']}</div>"
